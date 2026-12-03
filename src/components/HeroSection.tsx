@@ -29,16 +29,47 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           : 'bg-gradient-to-b from-[#030a1d]/80 via-[#040f2b]/65 to-[#020819]/80'
       }`}
     >
-      {/* Section 1 Subtle Ambient Highlight */}
+      {/* Section 1 Subtle Luxury Art-Deco Filigree Pattern & Ambient Highlight */}
       <div
-        className="absolute inset-0 pointer-events-none -z-0"
+        className="absolute inset-0 pointer-events-none overflow-hidden -z-0"
         aria-hidden="true"
-        style={{
-          backgroundImage: isClean
-            ? 'radial-gradient(680px 320px at 22% 12%, rgba(212, 175, 55, 0.08), transparent 72%), radial-gradient(620px 340px at 84% 78%, rgba(255, 255, 255, 0.85), transparent 72%)'
-            : 'radial-gradient(680px 340px at 22% 14%, rgba(245, 158, 11, 0.08), transparent 72%), radial-gradient(600px 320px at 82% 80%, rgba(37, 99, 235, 0.10), transparent 72%)',
-        }}
-      />
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: isClean
+              ? 'radial-gradient(680px 320px at 22% 12%, rgba(212, 175, 55, 0.085), transparent 72%), radial-gradient(620px 340px at 84% 78%, rgba(255, 255, 255, 0.85), transparent 72%)'
+              : 'radial-gradient(680px 340px at 22% 14%, rgba(245, 158, 11, 0.09), transparent 72%), radial-gradient(600px 320px at 82% 80%, rgba(37, 99, 235, 0.11), transparent 72%)',
+          }}
+        />
+        <svg
+          className={`absolute inset-0 w-full h-full ${isClean ? 'opacity-[0.075]' : 'opacity-[0.06]'}`}
+          xmlns="http://www.w3.org/2000/svg"
+          width="100%"
+          height="100%"
+        >
+          <defs>
+            <pattern id="royal-hero-scallop" width="84" height="42" patternUnits="userSpaceOnUse">
+              <path
+                d="M0 42 A42 42 0 0 1 84 42 M-42 21 A42 42 0 0 1 42 21 M42 21 A42 42 0 0 1 126 21"
+                fill="none"
+                stroke={isClean ? '#b8860b' : '#f59e0b'}
+                strokeWidth="0.8"
+              />
+              <path
+                d="M12 42 A30 30 0 0 1 72 42 M-30 21 A30 30 0 0 1 30 21 M54 21 A30 30 0 0 1 114 21"
+                fill="none"
+                stroke={isClean ? '#d4af37' : '#fbbf24'}
+                strokeWidth="0.45"
+              />
+              <circle cx="42" cy="12" r="1.1" fill={isClean ? '#b8860b' : '#fde68a'} />
+              <circle cx="0" cy="33" r="1.1" fill={isClean ? '#b8860b' : '#fde68a'} />
+              <circle cx="84" cy="33" r="1.1" fill={isClean ? '#b8860b' : '#fde68a'} />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#royal-hero-scallop)" />
+        </svg>
+      </div>
 
       {/* กรอบข้อความประกาศวิ่ง (Ticker) ขยายเต็มกรอบ สามารถแก้ไขใน Admin ได้ พร้อมจุดแผ่คลื่นกระพริบ */}
       <div className="relative z-10">

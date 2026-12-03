@@ -423,7 +423,31 @@ export const BuildingIncidentSection: React.FC<BuildingIncidentSectionProps> = (
             <path d="M-60 520 C 280 570, 620 440, 1020 510 C 1240 550, 1380 480, 1500 530" stroke="#dcc0a3" strokeWidth="1.4" strokeOpacity="0.55" />
           </svg>
         )}
-        <div className={`absolute inset-0 bg-digital-grid ${isClean ? 'opacity-[0.05]' : 'opacity-35'}`} />
+        <svg
+          className={`absolute inset-0 w-full h-full ${isClean ? 'opacity-[0.065]' : 'opacity-[0.06]'}`}
+          xmlns="http://www.w3.org/2000/svg"
+          width="100%"
+          height="100%"
+        >
+          <defs>
+            <pattern id="royal-eoc-chevron" width="56" height="56" patternUnits="userSpaceOnUse">
+              <path
+                d="M0 14 L28 0 L56 14 M0 42 L28 28 L56 42 M28 0 L28 56"
+                fill="none"
+                stroke={isClean ? '#a87058' : '#f59e0b'}
+                strokeWidth="0.7"
+              />
+              <path
+                d="M0 28 L28 14 L56 28"
+                fill="none"
+                stroke={isClean ? '#d4af37' : '#fb7185'}
+                strokeWidth="0.45"
+              />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#royal-eoc-chevron)" />
+        </svg>
+        <div className={`absolute inset-0 bg-digital-grid ${isClean ? 'opacity-[0.03]' : 'opacity-20'}`} />
       </div>
 
       <div className="relative z-10 px-4 sm:px-6 lg:px-8 xl:px-12 2xl:px-16 w-full max-w-[1920px] 2xl:max-w-[2400px] 3xl:max-w-none mx-auto">

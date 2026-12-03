@@ -95,6 +95,31 @@ export const PublicInterestSection: React.FC<PublicInterestSectionProps> = () =>
             <path d="M-60 540 C 300 600, 660 460, 1060 530 C 1260 565, 1400 490, 1500 540" stroke="#d4c7a3" strokeWidth="1.4" strokeOpacity="0.55" />
           </svg>
         )}
+        <svg
+          className={`absolute inset-0 w-full h-full ${isClean ? 'opacity-[0.075]' : 'opacity-[0.06]'}`}
+          xmlns="http://www.w3.org/2000/svg"
+          width="100%"
+          height="100%"
+        >
+          <defs>
+            <pattern id="royal-eaudit-filigree" width="64" height="64" patternUnits="userSpaceOnUse">
+              <path
+                d="M0 0 L64 64 M64 0 L0 64"
+                fill="none"
+                stroke={isClean ? '#628574' : '#34d399'}
+                strokeWidth="0.6"
+              />
+              <path
+                d="M32 10 L54 32 L32 54 L10 32 Z"
+                fill="none"
+                stroke={isClean ? '#b8860b' : '#d4af37'}
+                strokeWidth="0.5"
+              />
+              <circle cx="32" cy="32" r="1.4" fill={isClean ? '#b8860b' : '#fde68a'} />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#royal-eaudit-filigree)" />
+        </svg>
       </div>
 
       <div className="relative z-10 px-4 sm:px-6 lg:px-8 xl:px-12 2xl:px-16 w-full max-w-[1920px] 2xl:max-w-[2400px] 3xl:max-w-none mx-auto">

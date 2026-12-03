@@ -66,7 +66,7 @@ export const ThreeCanvas: React.FC = () => {
 
         {/* 3. Ultra-faint Royal Gold Diamond Lattice */}
         <svg
-          className="absolute inset-0 w-full h-full opacity-[0.035] pointer-events-none"
+          className="absolute inset-0 w-full h-full opacity-[0.055] pointer-events-none"
           xmlns="http://www.w3.org/2000/svg"
           width="100%"
           height="100%"

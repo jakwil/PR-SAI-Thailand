@@ -347,7 +347,7 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
         }`}
       />
 
-      {/* SUBTLE DIGITAL MEDIA ARCHIVE BACKGROUND */}
+      {/* SUBTLE DIGITAL MEDIA ARCHIVE BACKGROUND WITH LUXURY QUATREFOIL MOTIF */}
       {isClean ? (
         <div className="absolute inset-0 pointer-events-none overflow-hidden select-none" aria-hidden="true">
           <div
@@ -367,19 +367,39 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
             <path d="M-40 190 C 280 260, 620 120, 980 210 C 1220 270, 1380 180, 1500 220" stroke="#d4bd83" strokeWidth="1.6" strokeOpacity="0.6" />
             <path d="M-40 530 C 310 470, 680 590, 1080 500 C 1280 455, 1400 530, 1500 490" stroke="#dcc998" strokeWidth="1.4" strokeOpacity="0.55" />
           </svg>
+          <svg
+            className="absolute inset-0 w-full h-full opacity-[0.085]"
+            xmlns="http://www.w3.org/2000/svg"
+            width="100%"
+            height="100%"
+          >
+            <defs>
+              <pattern id="royal-archive-quatrefoil-clean" width="72" height="72" patternUnits="userSpaceOnUse">
+                <path d="M36 0 L72 36 L36 72 L0 36 Z" fill="none" stroke="#a67c00" strokeWidth="0.7" />
+                <circle cx="36" cy="36" r="14" fill="none" stroke="#b8860b" strokeWidth="0.55" />
+                <circle cx="36" cy="36" r="2" fill="#b8860b" />
+                <circle cx="0" cy="0" r="1.2" fill="#a67c00" />
+                <circle cx="72" cy="0" r="1.2" fill="#a67c00" />
+                <circle cx="0" cy="72" r="1.2" fill="#a67c00" />
+                <circle cx="72" cy="72" r="1.2" fill="#a67c00" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#royal-archive-quatrefoil-clean)" />
+          </svg>
         </div>
       ) : (
         <div className="absolute inset-0 pointer-events-none overflow-hidden select-none" aria-hidden="true">
-          <div className="absolute inset-0 bg-digital-grid opacity-15" />
+          <div className="absolute inset-0 bg-digital-grid opacity-10" />
 
-          <svg className="absolute inset-0 w-full h-full opacity-10" xmlns="http://www.w3.org/2000/svg">
+          <svg className="absolute inset-0 w-full h-full opacity-[0.075]" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
             <defs>
-              <pattern id="refinedMediaPattern" width="60" height="60" patternUnits="userSpaceOnUse">
-                <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#38bdf8" strokeWidth="0.5" strokeOpacity="0.4" />
-                <circle cx="60" cy="0" r="1" fill="#38bdf8" fillOpacity="0.5" />
+              <pattern id="royal-archive-quatrefoil-dark" width="72" height="72" patternUnits="userSpaceOnUse">
+                <path d="M36 0 L72 36 L36 72 L0 36 Z" fill="none" stroke="#d4af37" strokeWidth="0.65" />
+                <circle cx="36" cy="36" r="14" fill="none" stroke="#38bdf8" strokeWidth="0.45" />
+                <circle cx="36" cy="36" r="1.6" fill="#fde68a" />
               </pattern>
             </defs>
-            <rect width="100%" height="100%" fill="url(#refinedMediaPattern)" />
+            <rect width="100%" height="100%" fill="url(#royal-archive-quatrefoil-dark)" />
           </svg>
 
           <div
