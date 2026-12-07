@@ -67,6 +67,12 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
     return () => clearInterval(timer);
   }, [isPaused, isInViewport, validStories.length, currentIndex]);
 
+  useEffect(() => {
+    if (validStories.length > 0 && currentIndex >= validStories.length) {
+      setCurrentIndex(0);
+    }
+  }, [validStories.length, currentIndex]);
+
   if (!validStories || validStories.length === 0) return null;
 
   const current = validStories[currentIndex] || validStories[0];
@@ -157,6 +163,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
                       referrerPolicy="no-referrer"
                       loading={idx === currentIndex || idx === (currentIndex + 1) % validStories.length ? 'eager' : 'lazy'}
                       decoding="async"
+                      fetchPriority={isActive ? 'high' : 'auto'}
                       className={`w-full h-full object-cover object-center transform-gpu ${
                         isActive ? 'animate-hero-zoom-5pct' : 'scale-100'
                       }`}

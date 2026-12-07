@@ -9,6 +9,7 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore,
+  initializeFirestore,
   doc,
   getDoc,
   getDocFromServer,
@@ -37,7 +38,19 @@ import {
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = (() => {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+})();
 export const auth = getAuth(app);
 
 export const ADMIN_EMAILS = [
@@ -422,6 +435,164 @@ function clearLocalDeletedKeys() {
   } catch {
     // Ignore
   }
+}
+
+const PUBLIC_CACHE_KEY = 'sai_public_cache_v2';
+
+export function getCachedAppDataSnapshot(): Partial<AppData> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(PUBLIC_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as Partial<AppData>;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedAppDataSnapshot(data: Partial<AppData>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const compact: Partial<AppData> = {};
+    if (Array.isArray(data.heroStories)) compact.heroStories = data.heroStories.slice(0, 10);
+    if (Array.isArray(data.knowledgeBase)) compact.knowledgeBase = data.knowledgeBase;
+    if (Array.isArray(data.publishedWorks)) compact.publishedWorks = data.publishedWorks;
+    if (Array.isArray(data.viralClips)) compact.viralClips = data.viralClips;
+    if (Array.isArray(data.incidentTimeline)) compact.incidentTimeline = data.incidentTimeline;
+    if (Array.isArray(data.groupWorks)) compact.groupWorks = data.groupWorks;
+    if (data.musicSettings) compact.musicSettings = data.musicSettings;
+    if (data.chatbotSettings) compact.chatbotSettings = data.chatbotSettings;
+    if (data.marqueeTicker) compact.marqueeTicker = data.marqueeTicker;
+    const serialized = JSON.stringify(compact);
+    // Guard against exceeding localStorage quota (e.g. if large inline data URLs exist)
+    if (serialized.length <= 1_500_000) {
+      window.localStorage.setItem(PUBLIC_CACHE_KEY, serialized);
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors gracefully
+  }
+}
+
+// Fast one-shot parallel fetch over HTTP/2 so initial page load shows latest Firestore data in <400ms
+// even on networks where WebChannel streaming (onSnapshot) takes longer to connect.
+export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
+  const [
+    versionRes,
+    storiesRes,
+    kbRes,
+    worksRes,
+    clipsRes,
+    timelineRes,
+    groupWorksRes,
+    musicRes,
+    chatbotRes,
+    tickerRes,
+  ] = await Promise.allSettled([
+    getDoc(doc(db, 'settings', 'mockup_version')),
+    getDocs(collection(db, 'heroStories')),
+    getDocs(collection(db, 'knowledgeBase')),
+    getDocs(collection(db, 'publishedWorks')),
+    getDocs(collection(db, 'viralClips')),
+    getDocs(collection(db, 'incidentTimeline')),
+    getDocs(collection(db, 'groupWorks')),
+    getDoc(doc(db, 'settings', 'music')),
+    getDoc(doc(db, 'settings', 'chatbot')),
+    getDoc(doc(db, 'settings', 'marqueeTicker')),
+  ]);
+
+  const versionSnap = versionRes.status === 'fulfilled' ? versionRes.value : null;
+  const hasSeeded = Boolean(versionSnap && versionSnap.exists());
+  const hasSeededGroupWorks = Boolean(
+    versionSnap && versionSnap.exists() && versionSnap.data()?.groupWorksSeeded
+  );
+
+  const partial: Partial<AppData> = {};
+
+  if (storiesRes.status === 'fulfilled') {
+    const snap = storiesRes.value;
+    if (!snap.empty) {
+      const stories: HeroStory[] = [];
+      snap.forEach((d) => stories.push({ ...(d.data() as HeroStory), id: d.id }));
+      stories.sort((a, b) => (a.order || 0) - (b.order || 0));
+      partial.heroStories = stories.slice(0, 10);
+    } else if (hasSeeded) {
+      partial.heroStories = [];
+    }
+  }
+
+  if (kbRes.status === 'fulfilled') {
+    const snap = kbRes.value;
+    if (!snap.empty) {
+      const kb: KnowledgeItem[] = [];
+      snap.forEach((d) => kb.push({ ...(d.data() as KnowledgeItem), id: d.id }));
+      partial.knowledgeBase = kb;
+    } else if (hasSeeded) {
+      partial.knowledgeBase = [];
+    }
+  }
+
+  if (worksRes.status === 'fulfilled') {
+    const snap = worksRes.value;
+    if (!snap.empty) {
+      const works: PublishedWork[] = [];
+      snap.forEach((d) => works.push({ ...(d.data() as PublishedWork), id: d.id }));
+      partial.publishedWorks = works;
+    } else if (hasSeeded) {
+      partial.publishedWorks = [];
+    }
+  }
+
+  if (clipsRes.status === 'fulfilled') {
+    const snap = clipsRes.value;
+    if (!snap.empty) {
+      const clips: ViralClip[] = [];
+      snap.forEach((d) => clips.push({ ...(d.data() as ViralClip), id: d.id }));
+      partial.viralClips = clips;
+    } else if (hasSeeded) {
+      partial.viralClips = [];
+    }
+  }
+
+  if (timelineRes.status === 'fulfilled') {
+    const snap = timelineRes.value;
+    if (!snap.empty) {
+      const timeline: IncidentMilestone[] = [];
+      snap.forEach((d) => timeline.push({ ...(d.data() as IncidentMilestone), id: d.id }));
+      partial.incidentTimeline = timeline;
+    } else if (hasSeeded) {
+      partial.incidentTimeline = [];
+    }
+  }
+
+  if (groupWorksRes.status === 'fulfilled') {
+    const snap = groupWorksRes.value;
+    if (!snap.empty) {
+      const items: GroupWorkItem[] = [];
+      snap.forEach((d) => items.push({ ...(d.data() as GroupWorkItem), id: d.id }));
+      items.sort((a, b) => (b.workDate || '').localeCompare(a.workDate || ''));
+      partial.groupWorks = items;
+    } else if (hasSeededGroupWorks) {
+      partial.groupWorks = [];
+    }
+  }
+
+  if (musicRes.status === 'fulfilled' && musicRes.value.exists()) {
+    partial.musicSettings = musicRes.value.data() as MusicSettings;
+  }
+
+  if (chatbotRes.status === 'fulfilled' && chatbotRes.value.exists()) {
+    partial.chatbotSettings = chatbotRes.value.data() as ChatbotSettings;
+  }
+
+  if (tickerRes.status === 'fulfilled') {
+    partial.marqueeTicker = tickerRes.value.exists()
+      ? (tickerRes.value.data() as MarqueeTickerSettings)
+      : defaultMarqueeTicker;
+  }
+
+  return partial;
 }
 
 // Sync and Subscribe to Entire App State in Firestore

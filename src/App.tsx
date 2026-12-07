@@ -38,7 +38,10 @@ import {
   defaultChatbotSettings,
   defaultNewsSubscribers,
   defaultNewsBroadcasts,
-  defaultMarqueeTicker
+  defaultMarqueeTicker,
+  fetchLatestPublicAppData,
+  getCachedAppDataSnapshot,
+  saveCachedAppDataSnapshot
 } from './firebase';
 import { AppData, GroupWorkItem } from './types';
 import { ShieldCheck, Network, ChevronRight } from 'lucide-react';
@@ -685,7 +688,10 @@ const initialData: AppData = {
 
 export default function App() {
   const { isClean } = useSiteTheme();
-  const [data, setData] = useState<AppData>(initialData);
+  const [data, setData] = useState<AppData>(() => {
+    const cached = getCachedAppDataSnapshot();
+    return cached ? { ...initialData, ...cached } : initialData;
+  });
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
@@ -781,30 +787,61 @@ export default function App() {
     }
   }, []);
 
-  // Initialize and synchronize public collections with Firebase Firestore (24/7 online persistence)
+  // Initialize and synchronize public collections with Firebase Firestore (fast atomic fetch + 24/7 live sync)
   useEffect(() => {
-    // 1. Real-time Firestore subscription for public content
+    let isDisposed = false;
+    let lastSyncTime = Date.now();
+
+    const applyUpdate = (partial: Partial<AppData>) => {
+      if (isDisposed || Object.keys(partial).length === 0) return;
+      setData((prev) => {
+        const next = { ...prev, ...partial };
+        saveCachedAppDataSnapshot(next);
+        return next;
+      });
+    };
+
+    // 1. Immediate parallel one-time fetch over HTTPS so users see latest data in <400ms
+    fetchLatestPublicAppData()
+      .then((freshData) => {
+        applyUpdate(freshData);
+      })
+      .catch(() => null);
+
+    // 2. Real-time Firestore subscription for live updates while browsing
     const unsubscribe = subscribeToAppData((partial) => {
-      setData((prev) => ({ ...prev, ...partial }));
+      applyUpdate(partial);
     });
 
-    // 2. Local Express fallback sync (skipped on Cloudflare Pages Edge noop)
-    fetch('/api/data')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((serverData) => {
-        if (serverData && serverData.knowledgeBase && serverData.source !== 'cloudflare-edge-noop') {
-          setData((prev) => ({ ...prev, ...serverData }));
-        }
-      })
-      .catch((err) => {
-        console.log('Using local/firebase seed data:', err.message);
-      });
+    // 3. Auto re-sync when user switches back to tab or regains network connectivity
+    const handleRevalidate = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastSyncTime < 15_000) return;
+      lastSyncTime = now;
+      fetchLatestPublicAppData()
+        .then((freshData) => {
+          applyUpdate(freshData);
+        })
+        .catch(() => null);
+    };
 
-    // 3. Log anonymous visitor action to Firestore & local analytics
-    logVisitorAction('visit_site', 'home');
+    window.addEventListener('visibilitychange', handleRevalidate);
+    window.addEventListener('online', handleRevalidate);
+
+    // 4. Defer non-blocking analytics logging slightly so initial Firestore content fetch gets full priority
     recordVisitorVisit();
+    const logTimer = window.setTimeout(() => {
+      if (!isDisposed) {
+        logVisitorAction('visit_site', 'home');
+      }
+    }, 1200);
 
     return () => {
+      isDisposed = true;
+      window.clearTimeout(logTimer);
+      window.removeEventListener('visibilitychange', handleRevalidate);
+      window.removeEventListener('online', handleRevalidate);
       unsubscribe();
     };
   }, []);

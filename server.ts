@@ -1673,8 +1673,20 @@ async function startServer() {
   let viteServerPromise: Promise<any> | null = null;
 
   if (isProduction) {
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        index: false,
+        maxAge: '1y',
+        immutable: true,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
     app.get('*', (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {
