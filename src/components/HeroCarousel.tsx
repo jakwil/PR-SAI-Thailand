@@ -161,7 +161,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
                       src={story.imageUrl}
                       alt={story.title}
                       referrerPolicy="no-referrer"
-                      loading={idx === currentIndex || idx === (currentIndex + 1) % validStories.length ? 'eager' : 'lazy'}
+                      loading="eager"
                       decoding="async"
                       fetchPriority={isActive ? 'high' : 'auto'}
                       className={`w-full h-full object-cover object-center transform-gpu ${

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { ThreeCanvas } from './components/ThreeCanvas';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
@@ -688,6 +688,9 @@ const initialData: AppData = {
 
 export default function App() {
   const { isClean } = useSiteTheme();
+  const [hasHydratedLiveData, setHasHydratedLiveData] = useState<boolean>(() =>
+    Boolean(getCachedAppDataSnapshot())
+  );
   const [data, setData] = useState<AppData>(() => {
     const cached = getCachedAppDataSnapshot();
     return cached ? { ...initialData, ...cached } : initialData;
@@ -794,6 +797,7 @@ export default function App() {
 
     const applyUpdate = (partial: Partial<AppData>) => {
       if (isDisposed || Object.keys(partial).length === 0) return;
+      setHasHydratedLiveData(true);
       setData((prev) => {
         const next = { ...prev, ...partial };
         saveCachedAppDataSnapshot(next);
@@ -801,7 +805,14 @@ export default function App() {
       });
     };
 
-    // 1. Immediate parallel one-time fetch over HTTPS so users see latest data in <400ms
+    // Safety fallback if visitor is completely offline on very first visit
+    const offlineFallbackTimer = window.setTimeout(() => {
+      if (!isDisposed) {
+        setHasHydratedLiveData(true);
+      }
+    }, 3500);
+
+    // 1. Immediate parallel direct REST fetch so Safari and all browsers see latest data in ~150-300ms
     fetchLatestPublicAppData()
       .then((freshData) => {
         applyUpdate(freshData);
@@ -839,12 +850,60 @@ export default function App() {
 
     return () => {
       isDisposed = true;
+      window.clearTimeout(offlineFallbackTimer);
       window.clearTimeout(logTimer);
       window.removeEventListener('visibilitychange', handleRevalidate);
       window.removeEventListener('online', handleRevalidate);
       unsubscribe();
     };
   }, []);
+
+  // Pre-warm and pre-decode site images once live data hydrates so scrolling up/down is instantaneous
+  const prewarmedImageUrlsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!hasHydratedLiveData || typeof window === 'undefined') return;
+
+    const candidates: string[] = [];
+    for (const s of data.heroStories || []) {
+      if (s.imageUrl) candidates.push(s.imageUrl);
+    }
+    for (const c of data.viralClips || []) {
+      if (c.thumbnail) candidates.push(c.thumbnail);
+    }
+    for (const w of data.publishedWorks || []) {
+      if (w.imageUrl) candidates.push(w.imageUrl);
+    }
+    for (const t of data.incidentTimeline || []) {
+      if (t.imageUrl) candidates.push(t.imageUrl);
+    }
+
+    const toPrewarm = candidates
+      .filter((url) => typeof url === 'string' && url.length > 0 && !url.startsWith('data:') && !prewarmedImageUrlsRef.current.has(url))
+      .slice(0, 32);
+
+    if (toPrewarm.length === 0) return;
+
+    const timerId = window.setTimeout(() => {
+      toPrewarm.forEach((url) => {
+        prewarmedImageUrlsRef.current.add(url);
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.decoding = 'async';
+        img.src = url;
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => null);
+        }
+      });
+    }, 120);
+
+    return () => window.clearTimeout(timerId);
+  }, [
+    hasHydratedLiveData,
+    data.heroStories,
+    data.viralClips,
+    data.publishedWorks,
+    data.incidentTimeline,
+  ]);
 
   // Watch Firebase Google Authentication state & Admin session verification
   useEffect(() => {
@@ -1054,27 +1113,58 @@ export default function App() {
         )}
 
         <main className="flex-1">
-          {/* 1. Hero Carousel (Highlight ภาพข่าวหมุน) & 2. วิดีโอคลิปไวรัล (ติดๆ กัน) พร้อมแถบประกาศวิ่ง Marquee Ticker */}
-          <HeroSection
-            stories={data.heroStories || []}
-            clips={data.viralClips || []}
-            marqueeTicker={data.marqueeTicker || defaultMarqueeTicker}
-            onPlayingChange={setIsMediaPlaying}
-          />
+          {!hasHydratedLiveData ? (
+            <div className="w-full py-3 sm:py-4 space-y-4 animate-pulse">
+              <div
+                className={`h-10 w-full border-y ${
+                  isClean ? 'bg-[#fcf7ea]/90 border-[#d4af37]/40' : 'bg-[#071842]/80 border-amber-400/25'
+                }`}
+              />
+              <div
+                className={`w-full h-[260px] sm:h-[340px] lg:h-[440px] border-y ${
+                  isClean
+                    ? 'bg-gradient-to-r from-[#fffdf8] via-[#f8efd9] to-[#fffdf8] border-[#d4af37]/45'
+                    : 'bg-gradient-to-r from-[#061539] via-[#0a2159] to-[#061539] border-amber-400/30'
+                }`}
+              />
+              <div className="w-full max-w-[1920px] px-3 sm:px-6 lg:px-8 mx-auto grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                {[0, 1, 2, 3].map((slot) => (
+                  <div
+                    key={slot}
+                    className={`aspect-video rounded-2xl border ${
+                      isClean
+                        ? 'bg-[#fcf7ea]/85 border-[#d4af37]/35'
+                        : 'bg-[#081a44]/85 border-amber-400/20'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* 1. Hero Carousel (Highlight ภาพข่าวหมุน) & 2. วิดีโอคลิปไวรัล (ติดๆ กัน) พร้อมแถบประกาศวิ่ง Marquee Ticker */}
+              <HeroSection
+                stories={data.heroStories || []}
+                clips={data.viralClips || []}
+                marqueeTicker={data.marqueeTicker || defaultMarqueeTicker}
+                onPlayingChange={setIsMediaPlaying}
+              />
 
-          {/* 3. ศูนย์ข้อมูลสถานการณ์ฉุกเฉินและวิศวกรรมโครงสร้าง สตง. (ขึ้นมาต่อจากส่วนคลิปไวรัล) */}
-          <BuildingIncidentSection
-            timeline={data.incidentTimeline}
-            onAskAiAboutIncident={() =>
-              handleAskAi('ช่วยสรุปข้อเท็จจริงและมาตรการความปลอดภัยจากเหตุการณ์อาคาร สตง. ทรุดตัว')
-            }
-          />
+              {/* 3. ศูนย์ข้อมูลสถานการณ์ฉุกเฉินและวิศวกรรมโครงสร้าง สตง. (ขึ้นมาต่อจากส่วนคลิปไวรัล) */}
+              <BuildingIncidentSection
+                timeline={data.incidentTimeline}
+                onAskAiAboutIncident={() =>
+                  handleAskAi('ช่วยสรุปข้อเท็จจริงและมาตรการความปลอดภัยจากเหตุการณ์อาคาร สตง. ทรุดตัว')
+                }
+              />
 
-          {/* 4. คลังสื่อดิจิทัล & วารสาร */}
-          <PublishedWorksSection works={data.publishedWorks} />
+              {/* 4. คลังสื่อดิจิทัล & วารสาร */}
+              <PublishedWorksSection works={data.publishedWorks} />
 
-          {/* 6. ข้อมูล e-Audit */}
-          <PublicInterestSection />
+              {/* 6. ข้อมูล e-Audit */}
+              <PublicInterestSection />
+            </>
+          )}
 
           {/* Quick End CTA Strip: รู้จัก 4 กลุ่มงานของเรา */}
           <section

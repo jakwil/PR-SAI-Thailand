@@ -38,13 +38,17 @@ import {
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
+const isSafariBrowser =
+  typeof navigator !== 'undefined' &&
+  /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(navigator.userAgent);
+
 export const db = (() => {
   try {
     return initializeFirestore(
       app,
-      {
-        experimentalAutoDetectLongPolling: true,
-      },
+      isSafariBrowser
+        ? { experimentalForceLongPolling: true }
+        : { experimentalAutoDetectLongPolling: true },
       firebaseConfig.firestoreDatabaseId
     );
   } catch {
@@ -107,7 +111,7 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return cleaned as T;
 }
 
-// Test connection on boot as required by skill
+// Test connection shortly after boot so it never competes with initial public data hydration
 async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
@@ -117,7 +121,11 @@ async function testConnection() {
     }
   }
 }
-testConnection();
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    void testConnection();
+  }, 2000);
+}
 
 // Error handler specification
 export enum OperationType {
@@ -475,9 +483,196 @@ export function saveCachedAppDataSnapshot(data: Partial<AppData>): void {
   }
 }
 
-// Fast one-shot parallel fetch over HTTP/2 so initial page load shows latest Firestore data in <400ms
-// even on networks where WebChannel streaming (onSnapshot) takes longer to connect.
+const FIRESTORE_REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents`;
+
+function decodeFirestoreValue(val: any): any {
+  if (!val || typeof val !== 'object') return undefined;
+  if ('nullValue' in val) return null;
+  if ('booleanValue' in val) return Boolean(val.booleanValue);
+  if ('integerValue' in val) return Number(val.integerValue);
+  if ('doubleValue' in val) return Number(val.doubleValue);
+  if ('timestampValue' in val) return val.timestampValue;
+  if ('stringValue' in val) return val.stringValue;
+  if ('bytesValue' in val) return val.bytesValue;
+  if ('referenceValue' in val) return val.referenceValue;
+  if ('geoPointValue' in val) return val.geoPointValue;
+  if ('arrayValue' in val) {
+    const items = Array.isArray(val.arrayValue?.values) ? val.arrayValue.values : [];
+    return items.map(decodeFirestoreValue);
+  }
+  if ('mapValue' in val) {
+    return decodeFirestoreFields(val.mapValue?.fields);
+  }
+  return undefined;
+}
+
+function decodeFirestoreFields(fields?: Record<string, any>): Record<string, any> {
+  if (!fields || typeof fields !== 'object') return {};
+  const result: Record<string, any> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    const decoded = decodeFirestoreValue(value);
+    if (decoded !== undefined) {
+      result[key] = decoded;
+    }
+  }
+  return result;
+}
+
+async function fetchDocViaRest<T>(docPath: string, signal?: AbortSignal): Promise<{ exists: boolean; data?: T }> {
+  const url = `${FIRESTORE_REST_BASE}/${docPath}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+  const res = await fetch(url, {
+    method: 'GET',
+    cache: 'no-store',
+    signal,
+  });
+  if (res.status === 404) {
+    return { exists: false };
+  }
+  if (!res.ok) {
+    throw new Error(`REST GET ${docPath} failed: ${res.status}`);
+  }
+  const json = await res.json();
+  if (!json?.fields) {
+    return { exists: false };
+  }
+  return { exists: true, data: decodeFirestoreFields(json.fields) as T };
+}
+
+async function fetchCollectionViaRest<T extends { id: string }>(
+  collectionId: AppCollectionName,
+  signal?: AbortSignal
+): Promise<T[]> {
+  const url = `${FIRESTORE_REST_BASE}:runQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId }],
+        limit: 250,
+      },
+    }),
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`REST runQuery ${collectionId} failed: ${res.status}`);
+  }
+  const rows = await res.json();
+  if (!Array.isArray(rows)) return [];
+  const items: T[] = [];
+  for (const row of rows) {
+    if (row?.document?.name && row?.document?.fields) {
+      const docId = String(row.document.name).split('/').pop() || '';
+      const decoded = decodeFirestoreFields(row.document.fields);
+      items.push({ ...(decoded as T), id: docId });
+    }
+  }
+  return items;
+}
+
+// Ultra-fast direct Firestore REST v1 parallel hydration (bypasses Safari WebChannel/gRPC stalls completely),
+// with automatic fallback to Firestore SDK if REST is unavailable.
 export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId =
+    controller && typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), 5000)
+      : null;
+
+  try {
+    const signal = controller?.signal;
+    const [
+      versionRes,
+      storiesRes,
+      kbRes,
+      worksRes,
+      clipsRes,
+      timelineRes,
+      groupWorksRes,
+      musicRes,
+      chatbotRes,
+      tickerRes,
+    ] = await Promise.allSettled([
+      fetchDocViaRest<{ groupWorksSeeded?: boolean }>('settings/mockup_version', signal),
+      fetchCollectionViaRest<HeroStory>('heroStories', signal),
+      fetchCollectionViaRest<KnowledgeItem>('knowledgeBase', signal),
+      fetchCollectionViaRest<PublishedWork>('publishedWorks', signal),
+      fetchCollectionViaRest<ViralClip>('viralClips', signal),
+      fetchCollectionViaRest<IncidentMilestone>('incidentTimeline', signal),
+      fetchCollectionViaRest<GroupWorkItem>('groupWorks', signal),
+      fetchDocViaRest<MusicSettings>('settings/music', signal),
+      fetchDocViaRest<ChatbotSettings>('settings/chatbot', signal),
+      fetchDocViaRest<MarqueeTickerSettings>('settings/marqueeTicker', signal),
+    ]);
+
+    const anyCollectionFulfilled =
+      storiesRes.status === 'fulfilled' ||
+      worksRes.status === 'fulfilled' ||
+      clipsRes.status === 'fulfilled';
+
+    if (anyCollectionFulfilled) {
+      const versionDoc = versionRes.status === 'fulfilled' ? versionRes.value : null;
+      const hasSeeded = Boolean(versionDoc?.exists);
+      const hasSeededGroupWorks = Boolean(versionDoc?.exists && versionDoc.data?.groupWorksSeeded);
+      const partial: Partial<AppData> = {};
+
+      if (storiesRes.status === 'fulfilled') {
+        const list = [...storiesRes.value];
+        if (list.length > 0) {
+          list.sort((a, b) => (a.order || 0) - (b.order || 0));
+          partial.heroStories = list.slice(0, 10);
+        } else if (hasSeeded) {
+          partial.heroStories = [];
+        }
+      }
+      if (kbRes.status === 'fulfilled') {
+        if (kbRes.value.length > 0 || hasSeeded) partial.knowledgeBase = kbRes.value;
+      }
+      if (worksRes.status === 'fulfilled') {
+        if (worksRes.value.length > 0 || hasSeeded) partial.publishedWorks = worksRes.value;
+      }
+      if (clipsRes.status === 'fulfilled') {
+        if (clipsRes.value.length > 0 || hasSeeded) partial.viralClips = clipsRes.value;
+      }
+      if (timelineRes.status === 'fulfilled') {
+        if (timelineRes.value.length > 0 || hasSeeded) partial.incidentTimeline = timelineRes.value;
+      }
+      if (groupWorksRes.status === 'fulfilled') {
+        const list = [...groupWorksRes.value];
+        if (list.length > 0) {
+          list.sort((a, b) => (b.workDate || '').localeCompare(a.workDate || ''));
+          partial.groupWorks = list;
+        } else if (hasSeededGroupWorks) {
+          partial.groupWorks = [];
+        }
+      }
+      if (musicRes.status === 'fulfilled' && musicRes.value.exists && musicRes.value.data) {
+        partial.musicSettings = musicRes.value.data;
+      }
+      if (chatbotRes.status === 'fulfilled' && chatbotRes.value.exists && chatbotRes.value.data) {
+        partial.chatbotSettings = chatbotRes.value.data;
+      }
+      if (tickerRes.status === 'fulfilled') {
+        partial.marqueeTicker =
+          tickerRes.value.exists && tickerRes.value.data
+            ? tickerRes.value.data
+            : defaultMarqueeTicker;
+      }
+
+      if (Object.keys(partial).length > 0) {
+        return partial;
+      }
+    }
+  } catch {
+    // Fall through to SDK query below
+  } finally {
+    if (timeoutId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
+  // Fallback to Firestore SDK reads
   const [
     versionRes,
     storiesRes,

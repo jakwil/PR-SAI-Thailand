@@ -114,7 +114,7 @@ export const ViralClipsSection: React.FC<ViralClipsSectionProps> = ({ clips, onP
                   src={clip.thumbnail}
                   alt={clip.title}
                   referrerPolicy="no-referrer"
-                  loading="lazy"
+                  loading="eager"
                   decoding="async"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   onError={(e) => {

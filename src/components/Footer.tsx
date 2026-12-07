@@ -30,7 +30,7 @@ export const Footer: React.FC = () => {
               src="https://i.postimg.cc/90TgPftw/Untitled-design-2026-10-13T095211-499.png"
               alt="Logo SAI Thailand"
               referrerPolicy="no-referrer"
-              loading="lazy"
+              loading="eager"
               decoding="async"
               className="h-9 sm:h-[43px] w-auto max-w-[90px] object-contain drop-shadow-[0_2px_8px_rgba(245,158,11,0.25)]"
               onError={(e) => {

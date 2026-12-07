@@ -662,17 +662,17 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                           <div
                             key={`${group.key}-${work.id}`}
                             onClick={() => handleOpenCard(work)}
-                            className={`group relative shrink-0 snap-start rounded-xl overflow-hidden cursor-pointer bg-slate-950 border shadow-sm hover:shadow-xl hover:ring-2 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] hover:z-10 ${
-                              isClean ? 'border-[#d4af37]/60' : 'border-slate-800'
+                            className={`group relative shrink-0 snap-start rounded-xl overflow-hidden cursor-pointer border shadow-sm hover:shadow-xl hover:ring-2 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] hover:z-10 ${
+                              isClean ? 'bg-[#f4ebd4] border-[#d4af37]/60' : 'bg-[#081942] border-slate-800'
                             } ${group.ringHover} ${cardSizeClass}`}
                             title={`คลิกเปิดดู: ${work.title}`}
                           >
-                            <div className="relative w-full h-full overflow-hidden bg-slate-950 transform-gpu">
+                            <div className={`relative w-full h-full overflow-hidden transform-gpu ${isClean ? 'bg-[#f4ebd4]' : 'bg-[#081942]'}`}>
                               <img
                                 src={work.imageUrl}
                                 alt={work.title}
                                 referrerPolicy="no-referrer"
-                                loading="lazy"
+                                loading="eager"
                                 decoding="async"
                                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 transform-gpu"
                                 onError={(e) => {
@@ -785,8 +785,8 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                         <div
                           key={`filtered-${work.id}`}
                           onClick={() => handleOpenCard(work)}
-                          className={`group relative rounded-xl overflow-hidden cursor-pointer bg-slate-950 border shadow-sm hover:shadow-xl hover:ring-2 transition-all duration-200 hover:scale-[1.01] ${
-                            isClean ? 'border-[#d4af37]/60' : 'border-slate-800'
+                          className={`group relative rounded-xl overflow-hidden cursor-pointer border shadow-sm hover:shadow-xl hover:ring-2 transition-all duration-200 hover:scale-[1.01] ${
+                            isClean ? 'bg-[#f4ebd4] border-[#d4af37]/60' : 'bg-[#081942] border-slate-800'
                           } ${activeGroup.ringHover} ${isVerticalGrid ? 'aspect-[9/16]' : 'aspect-video'}`}
                           title={`คลิกเปิดดู: ${work.title}`}
                         >
@@ -794,7 +794,7 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                             src={work.imageUrl}
                             alt={work.title}
                             referrerPolicy="no-referrer"
-                            loading="lazy"
+                            loading="eager"
                             decoding="async"
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 transform-gpu"
                             onError={(e) => {

@@ -130,10 +130,9 @@ html.theme-clean ::-webkit-scrollbar-thumb:hover {
   backface-visibility: hidden;
 }
 
-/* Defer layout/paint of offscreen sections without fixed modal descendants */
+/* Keep offscreen sections decoded in memory for instant scroll up/down without image pop-in */
 .section-cv {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 420px;
+  transform: translateZ(0);
 }
 
 
