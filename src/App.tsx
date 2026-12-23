@@ -39,12 +39,15 @@ import {
   defaultNewsSubscribers,
   defaultNewsBroadcasts,
   defaultMarqueeTicker,
-  fetchLatestPublicAppData,
+  fetchLatestPublicAppDataWithStatus,
+  fetchFullPublishedWorksArchive,
   getCachedAppDataSnapshot,
-  saveCachedAppDataSnapshot
+  loadCachedAppDataSnapshotAsync,
+  saveCachedAppDataSnapshot,
+  type PublishedWorksCounts,
 } from './firebase';
 import { AppData, GroupWorkItem } from './types';
-import { ShieldCheck, Network, ChevronRight } from 'lucide-react';
+import { ShieldCheck, Network, ChevronRight, AlertTriangle } from 'lucide-react';
 import { recordVisitorVisit } from './utils/analytics';
 import { useSiteTheme } from './contexts/ThemeContext';
 
@@ -699,6 +702,17 @@ export default function App() {
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [firestoreQuotaExceeded, setFirestoreQuotaExceeded] = useState(false);
+  const [isSyncingWorks, setIsSyncingWorks] = useState(false);
+  const [remoteWorksTotal, setRemoteWorksTotal] = useState<number | null>(null);
+  const [remoteWorksCounts, setRemoteWorksCounts] = useState<PublishedWorksCounts | null>(null);
+  const [fullArchiveLoaded, setFullArchiveLoaded] = useState(false);
+  const fullArchiveInFlightRef = useRef<Promise<void> | null>(null);
+  const triggerPublicSyncRef = useRef<((forceRefresh?: boolean) => void) | null>(null);
+  const dataRef = useRef<AppData>(data);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   const isChatbotEnabled = data.chatbotSettings?.enabled ?? true;
   // Default: icon button only (closed window) - user requested "เมื่อเปิดเวบขึ้นมาให้ส่วนของ AI Chatbot เป็น Icon ยังไม่ต้องเปิดหน้าต่างchat"
@@ -790,19 +804,114 @@ export default function App() {
     }
   }, []);
 
-  // Initialize and synchronize public collections with Firebase Firestore (fast atomic fetch + 24/7 live sync)
+  // Initialize and synchronize public collections with Firebase Firestore
+  // Uses 1-doc revision check (settings/mockup_version) + localStorage cache to minimize daily read units.
   useEffect(() => {
     let isDisposed = false;
     let lastSyncTime = Date.now();
+    let hasReceivedLiveData = false;
+    let hasAppliedCacheSnapshot = Boolean(getCachedAppDataSnapshot());
 
-    const applyUpdate = (partial: Partial<AppData>) => {
+    const applyUpdate = (
+      partial: Partial<AppData>,
+      options?: {
+        revision?: string;
+        skipCacheSave?: boolean;
+        complete?: boolean;
+        coverReady?: boolean;
+        counts?: PublishedWorksCounts | null;
+      }
+    ) => {
       if (isDisposed || Object.keys(partial).length === 0) return;
       setHasHydratedLiveData(true);
       setData((prev) => {
         const next = { ...prev, ...partial };
-        saveCachedAppDataSnapshot(next);
+        if (!options?.skipCacheSave) {
+          saveCachedAppDataSnapshot(next, options?.revision, {
+            complete: options?.complete,
+            coverReady: options?.coverReady,
+            counts: options?.counts,
+          });
+        }
         return next;
       });
+    };
+
+    // Fast asynchronous IndexedDB hydration for cached cover or full archive snapshots
+    if (!hasAppliedCacheSnapshot) {
+      void loadCachedAppDataSnapshotAsync().then((idbCached) => {
+        if (isDisposed || hasReceivedLiveData || !idbCached) return;
+        hasAppliedCacheSnapshot = true;
+        if (Array.isArray(idbCached.publishedWorks) && idbCached.publishedWorks.length > 500) {
+          setFullArchiveLoaded(true);
+        }
+        applyUpdate(idbCached, { skipCacheSave: true });
+      });
+    }
+
+    const runPublicSync = (forceRefresh = false) => {
+      if (!isDisposed) {
+        setIsSyncingWorks(true);
+      }
+      return fetchLatestPublicAppDataWithStatus({
+        forceRefresh,
+        onWorksProgress: (coverWorks, done) => {
+          if (isDisposed || coverWorks.length === 0) return;
+          hasReceivedLiveData = true;
+          setData((prev) => {
+            if (prev.publishedWorks.length > coverWorks.length && !forceRefresh) {
+              return prev;
+            }
+            return { ...prev, publishedWorks: coverWorks };
+          });
+          setHasHydratedLiveData(true);
+          if (done) {
+            setIsSyncingWorks(false);
+          }
+        },
+      })
+        .then((res) => {
+          if (isDisposed) return;
+          setIsSyncingWorks(false);
+          setFirestoreQuotaExceeded(res.quotaExceeded);
+          if (typeof res.remoteWorksCount === 'number') {
+            setRemoteWorksTotal(res.remoteWorksCount);
+          }
+          if (res.worksCounts) {
+            setRemoteWorksCounts(res.worksCounts);
+          }
+          if (res.worksComplete) {
+            setFullArchiveLoaded(true);
+          }
+          if (res.fromCacheRevision) {
+            if (!hasAppliedCacheSnapshot && !hasReceivedLiveData && Object.keys(res.data).length > 0) {
+              hasAppliedCacheSnapshot = true;
+              applyUpdate(res.data, { skipCacheSave: true });
+            } else {
+              setHasHydratedLiveData(true);
+            }
+            return;
+          }
+          if (Object.keys(res.data).length > 0) {
+            hasReceivedLiveData = true;
+            applyUpdate(res.data, {
+              revision: res.revision,
+              skipCacheSave: !res.coverReady && !res.worksComplete && res.quotaExceeded,
+              complete: Boolean(res.worksComplete),
+              coverReady: Boolean(res.coverReady),
+              counts: res.worksCounts ?? null,
+            });
+          } else if (res.quotaExceeded) {
+            setHasHydratedLiveData(true);
+          }
+        })
+        .catch(() => {
+          if (!isDisposed) setIsSyncingWorks(false);
+        });
+    };
+
+    triggerPublicSyncRef.current = (forceRefresh = false) => {
+      void runPublicSync(forceRefresh);
     };
 
     // Safety fallback if visitor is completely offline on very first visit
@@ -812,35 +921,22 @@ export default function App() {
       }
     }, 3500);
 
-    // 1. Immediate parallel direct REST fetch so Safari and all browsers see latest data in ~150-300ms
-    fetchLatestPublicAppData()
-      .then((freshData) => {
-        applyUpdate(freshData);
-      })
-      .catch(() => null);
+    // 1. Immediate parallel Cover-First REST fetch (~140 docs + real counts)
+    void runPublicSync(false);
 
-    // 2. Real-time Firestore subscription for live updates while browsing
-    const unsubscribe = subscribeToAppData((partial) => {
-      applyUpdate(partial);
-    });
-
-    // 3. Auto re-sync when user switches back to tab or regains network connectivity
+    // 2. Lightweight 1-doc sentinel re-check when user switches back to tab or regains network
     const handleRevalidate = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       const now = Date.now();
-      if (now - lastSyncTime < 15_000) return;
+      if (now - lastSyncTime < 30_000) return;
       lastSyncTime = now;
-      fetchLatestPublicAppData()
-        .then((freshData) => {
-          applyUpdate(freshData);
-        })
-        .catch(() => null);
+      void runPublicSync(false);
     };
 
     window.addEventListener('visibilitychange', handleRevalidate);
     window.addEventListener('online', handleRevalidate);
 
-    // 4. Defer non-blocking analytics logging slightly so initial Firestore content fetch gets full priority
+    // 3. Defer non-blocking analytics logging slightly so initial Firestore content fetch gets full priority
     recordVisitorVisit();
     const logTimer = window.setTimeout(() => {
       if (!isDisposed) {
@@ -854,7 +950,6 @@ export default function App() {
       window.clearTimeout(logTimer);
       window.removeEventListener('visibilitychange', handleRevalidate);
       window.removeEventListener('online', handleRevalidate);
-      unsubscribe();
     };
   }, []);
 
@@ -936,19 +1031,77 @@ export default function App() {
     };
   }, []);
 
-  // Subscribe to restricted admin collections immediately whenever Admin session is active
+  // Subscribe to live Firestore updates ONLY while an authorized Admin session is active
+  // (prevents anonymous public visitors from multiplying collection read units via open listeners)
   useEffect(() => {
     if (!isAdminLoggedIn || !adminEmail || !isAuthorizedAdminEmail(adminEmail)) return;
     const currentEmail = auth.currentUser?.email?.trim().toLowerCase() || '';
     if (currentEmail !== adminEmail) return;
 
+    const unsubPublicForAdmin = subscribeToAppData((partial) => {
+      setHasHydratedLiveData(true);
+      if (Array.isArray(partial.publishedWorks) && partial.publishedWorks.length > 0) {
+        setFullArchiveLoaded(true);
+        setRemoteWorksTotal((prev) =>
+          prev === null ? partial.publishedWorks!.length : Math.max(prev, partial.publishedWorks!.length)
+        );
+      }
+      setData((prev) => {
+        const next = { ...prev, ...partial };
+        saveCachedAppDataSnapshot(next);
+        return next;
+      });
+    });
+
     const unsubAdminData = subscribeToAdminData((partial) => {
       setData((prev) => ({ ...prev, ...partial }));
     });
     return () => {
+      unsubPublicForAdmin();
       unsubAdminData();
     };
   }, [isAdminLoggedIn, adminEmail]);
+
+  const handleLoadFullArchive = (forceRefresh = false) => {
+    if (fullArchiveLoaded && !forceRefresh) return;
+    if (fullArchiveInFlightRef.current) return;
+    setIsSyncingWorks(true);
+    setFirestoreQuotaExceeded(false);
+
+    const task = fetchFullPublishedWorksArchive({
+      forceRefresh,
+      currentAppData: dataRef.current,
+      onProgress: (works) => {
+        if (works.length > 0) {
+          setData((prev) => {
+            if (works.length < prev.publishedWorks.length && !forceRefresh) return prev;
+            return { ...prev, publishedWorks: works };
+          });
+        }
+      },
+    })
+      .then((res) => {
+        setFirestoreQuotaExceeded(res.quotaExceeded);
+        if (typeof res.remoteTotal === 'number') {
+          setRemoteWorksTotal(res.remoteTotal);
+        }
+        if (res.items.length > 0) {
+          setData((prev) => {
+            if (res.items.length < prev.publishedWorks.length && !forceRefresh) return prev;
+            return { ...prev, publishedWorks: res.items };
+          });
+        }
+        if (res.complete) {
+          setFullArchiveLoaded(true);
+        }
+      })
+      .finally(() => {
+        setIsSyncingWorks(false);
+        fullArchiveInFlightRef.current = null;
+      });
+
+    fullArchiveInFlightRef.current = task;
+  };
 
   const handleUpdateData = async (
     newData: AppData,
@@ -1113,6 +1266,28 @@ export default function App() {
         )}
 
         <main className="flex-1">
+          {firestoreQuotaExceeded && data.publishedWorks.length <= initialData.publishedWorks.length && (
+            <div className="w-full max-w-[1920px] px-3 sm:px-6 lg:px-8 mx-auto pt-3">
+              <div
+                role="status"
+                className={`flex items-start gap-3 px-4 py-3 rounded-xl border text-xs sm:text-sm shadow-sm ${
+                  isClean
+                    ? 'bg-amber-50 border-amber-400/70 text-amber-950'
+                    : 'bg-amber-950/60 border-amber-400/50 text-amber-100'
+                }`}
+              >
+                <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold">
+                    ฐานข้อมูลใช้งานโควตาการอ่านฟรีรายวันครบกำหนดชั่วคราว (ข้อมูลที่อัปเดตทั้งหมดยังคงปลอดภัยในระบบ)
+                  </p>
+                  <p className="opacity-90 leading-relaxed">
+                    ระบบจะรีเซ็ตโควตาการอ่านใหม่โดยอัตโนมัติในรอบวันถัดไป (หลัง 00:00 น. เวลา Pacific / ประมาณ 15:00 น. เวลาไทย) ขณะนี้หน้าเว็บจึงแสดงข้อมูลสำรองชั่วคราว
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
           {!hasHydratedLiveData ? (
             <div className="w-full py-3 sm:py-4 space-y-4 animate-pulse">
               <div
@@ -1159,7 +1334,25 @@ export default function App() {
               />
 
               {/* 4. คลังสื่อดิจิทัล & วารสาร */}
-              <PublishedWorksSection works={data.publishedWorks} />
+              <PublishedWorksSection
+                works={data.publishedWorks}
+                isSyncing={isSyncingWorks}
+                remoteTotal={remoteWorksTotal}
+                remoteCounts={remoteWorksCounts}
+                fullArchiveLoaded={fullArchiveLoaded}
+                quotaInterrupted={
+                  firestoreQuotaExceeded &&
+                  (remoteWorksTotal === null || data.publishedWorks.length < remoteWorksTotal)
+                }
+                onLoadFullArchive={() => handleLoadFullArchive(false)}
+                onRetryLoad={() => {
+                  if (data.publishedWorks.length > 30) {
+                    handleLoadFullArchive(true);
+                  } else {
+                    triggerPublicSyncRef.current?.(true);
+                  }
+                }}
+              />
 
               {/* 6. ข้อมูล e-Audit */}
               <PublicInterestSection />

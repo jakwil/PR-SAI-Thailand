@@ -223,6 +223,18 @@ function isAdminDirectVideoUrl(url?: string): boolean {
   return /\.(mp4|webm|mov|m4v|ogg)$/.test(cleanUrl);
 }
 
+function isShortVerticalVideoUrl(url?: string): boolean {
+  if (!url) return false;
+  const u = url.toLowerCase();
+  return (
+    u.includes('youtube.com/shorts/') ||
+    u.includes('youtu.be/shorts/') ||
+    u.includes('/reel/') ||
+    u.includes('/reels/') ||
+    u.includes('tiktok.com/')
+  );
+}
+
 function getMediaTypeLabel(mediaType?: PublishedWork['mediaType']): {
   label: string;
   badgeClass: string;
@@ -1072,12 +1084,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setTimeout(() => setBroadcastSuccessNotice(null), 8000);
     }
 
-    await triggerSave({
-      ...data,
-      heroStories: updatedStories,
-      newsSubscribers: updatedSubscribers,
-      newsBroadcasts: updatedBroadcasts,
-    });
+    await saveSingleItemToFirestore('heroStories', storyToSave);
+    await triggerSave(
+      {
+        ...data,
+        heroStories: updatedStories,
+        newsSubscribers: updatedSubscribers,
+        newsBroadcasts: updatedBroadcasts,
+      },
+      { skipFirestoreSync: true, rethrow: true }
+    );
     setEditingStory(null);
     setPendingPublishStory(null);
   };
@@ -1091,7 +1107,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       updatedStories.push(storyToSave);
     }
 
-    await triggerSave({ ...data, heroStories: updatedStories });
+    await saveSingleItemToFirestore('heroStories', storyToSave);
+    await triggerSave(
+      { ...data, heroStories: updatedStories },
+      { skipFirestoreSync: true, rethrow: true }
+    );
     setEditingStory(null);
     setPendingPublishStory(null);
   };
@@ -1306,8 +1326,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     const isEdit = Boolean(editingWork.id);
     const existing = editingWork.id ? data.publishedWorks.find((w) => w.id === editingWork.id) : undefined;
+    const isShortUrl = isShortVerticalVideoUrl(editingWork.linkUrl || editingWork.videoUrl);
+    const resolvedResolution: PublishedWork['resolution'] =
+      editingWork.resolution ||
+      (isShortUrl ? '9:16' : editingWork.mediaType === 'video' ? '16:9' : '4:3');
     const workToSave: PublishedWork = existing
-      ? ({ ...existing, ...editingWork, updatedAt: new Date().toISOString() } as PublishedWork)
+      ? ({
+          ...existing,
+          ...editingWork,
+          resolution:
+            editingWork.resolution && editingWork.resolution !== existing.resolution
+              ? editingWork.resolution
+              : isShortUrl && existing.mediaType === 'video'
+                ? '9:16'
+                : editingWork.resolution || existing.resolution,
+          updatedAt: new Date().toISOString(),
+        } as PublishedWork)
       : {
           id: `work-${Date.now()}`,
           title: editingWork.title || '',
@@ -1318,8 +1352,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           publishDate: editingWork.publishDate || new Date().toISOString().split('T')[0],
           views: editingWork.views || '1,500',
           badge: editingWork.badge || 'ผลงานใหม่',
-          mediaType: editingWork.mediaType || 'photo',
-          resolution: editingWork.resolution || (editingWork.mediaType === 'video' ? '16:9' : '4:3'),
+          mediaType: editingWork.mediaType || (isShortUrl ? 'video' : 'photo'),
+          resolution: resolvedResolution,
           duration: editingWork.duration,
           creator: editingWork.creator,
           videoUrl: editingWork.videoUrl,
@@ -1731,7 +1765,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         { label: 'ตำแหน่งใหม่', value: `ลำดับที่ ${idx + 1} → ลำดับที่ ${targetIdx + 1}` },
       ],
       onConfirm: async () => {
-        await triggerSave({ ...data, incidentTimeline: updated }, { rethrow: true });
+        await Promise.all([
+          saveSingleItemToFirestore('incidentTimeline', updated[idx]),
+          saveSingleItemToFirestore('incidentTimeline', updated[targetIdx]),
+        ]);
+        await triggerSave(
+          { ...data, incidentTimeline: updated },
+          { skipFirestoreSync: true, rethrow: true }
+        );
       },
     });
   };
@@ -5054,22 +5095,59 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <label className="block text-[11px] text-slate-300 mb-1 font-semibold">รูปแบบสื่อ (Media Type)</label>
                       <select
                         value={editingWork.mediaType || 'photo'}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextMediaType = e.target.value as PublishedWork['mediaType'];
                           setEditingWork({
                             ...editingWork,
-                            mediaType: e.target.value as PublishedWork['mediaType'],
-                          })
-                        }
+                            mediaType: nextMediaType,
+                            resolution:
+                              nextMediaType === 'video'
+                                ? isShortVerticalVideoUrl(editingWork.linkUrl)
+                                  ? '9:16'
+                                  : editingWork.resolution === '9:16'
+                                    ? '9:16'
+                                    : '16:9'
+                                : editingWork.resolution === '9:16' || editingWork.resolution === '16:9'
+                                  ? '4:3'
+                                  : editingWork.resolution,
+                          });
+                        }}
                         className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
                       >
                         <option value="photo">📷 ภาพนิ่ง (Photo)</option>
                         <option value="infographic">📊 อินโฟกราฟิก (Infographic)</option>
-                        <option value="video">🎬 วิดีโอ & สารคดี (Video)</option>
+                        <option value="video">🎬 วิดีโอ & สารคดี / คลิปสั้น (Video)</option>
                         <option value="report">📄 รายงาน & ข้อเท็จจริง (Report)</option>
                       </select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">สัดส่วนหน้าจอ (Layout)</label>
+                      <select
+                        value={
+                          editingWork.resolution ||
+                          (isShortVerticalVideoUrl(editingWork.linkUrl)
+                            ? '9:16'
+                            : editingWork.mediaType === 'video'
+                              ? '16:9'
+                              : '4:3')
+                        }
+                        onChange={(e) =>
+                          setEditingWork({
+                            ...editingWork,
+                            resolution: e.target.value as PublishedWork['resolution'],
+                          })
+                        }
+                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                      >
+                        <option value="9:16">📱 9:16 คลิปสั้นแนวตั้ง (Reels/Shorts)</option>
+                        <option value="16:9">🎬 16:9 แนวนอน HD</option>
+                        <option value="4:3">📷 4:3 ภาพนิ่ง / มาตรฐาน</option>
+                        <option value="1:1">📊 1:1 จัตุรัส</option>
+                        <option value="21:9">🎥 21:9 Cinema</option>
+                      </select>
+                    </div>
                     <div>
                       <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ป้ายกำกับ (Badge)</label>
                       <input
@@ -5077,7 +5155,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         value={editingWork.badge || ''}
                         onChange={(e) => setEditingWork({ ...editingWork, badge: e.target.value })}
                         className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
-                        placeholder="เช่น 📷 ภาพนิ่งล่าสุด, 📊 Infographic"
+                        placeholder="เช่น 🎬 YouTube Shorts, 📷 ภาพนิ่ง"
                       />
                     </div>
                     <div>
@@ -5165,7 +5243,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <input
                       type="url"
                       value={editingWork.linkUrl || ''}
-                      onChange={(e) => setEditingWork({ ...editingWork, linkUrl: e.target.value })}
+                      onChange={(e) => {
+                        const nextUrl = e.target.value;
+                        const isShort = isShortVerticalVideoUrl(nextUrl);
+                        setEditingWork({
+                          ...editingWork,
+                          linkUrl: nextUrl,
+                          ...(isShort
+                            ? { mediaType: 'video', resolution: '9:16' }
+                            : {}),
+                        });
+                      }}
                       required
                       className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
                       placeholder="https://..."

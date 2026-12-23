@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   Play,
   Pause,
@@ -32,9 +32,17 @@ import { ShareModal } from './ShareModal';
 import { playDigitalSound } from '../utils/audioEffects';
 import { recordShareEvent } from '../utils/analytics';
 import { useSiteTheme } from '../contexts/ThemeContext';
+import type { PublishedWorksCounts } from '../firebase';
 
 interface PublishedWorksSectionProps {
   works: PublishedWork[];
+  isSyncing?: boolean;
+  remoteTotal?: number | null;
+  remoteCounts?: PublishedWorksCounts | null;
+  fullArchiveLoaded?: boolean;
+  quotaInterrupted?: boolean;
+  onLoadFullArchive?: () => void;
+  onRetryLoad?: () => void;
 }
 
 interface ResolutionConfig {
@@ -176,27 +184,84 @@ const MEDIA_GROUP_CONFIGS: MediaGroupConfig[] = [
 const classifyWorkMediaGroup = (work: PublishedWork): MediaGroupKey => {
   const cat = (work.category || '').toLowerCase();
   const badge = (work.badge || '').toLowerCase();
-  if (work.mediaType === 'report' || cat.includes('รายงาน') || cat.includes('เอกสาร')) {
+  const title = (work.title || '').toLowerCase();
+  const urlText = `${work.linkUrl || ''} ${work.videoUrl || ''}`.toLowerCase();
+
+  if (
+    work.mediaType === 'report' ||
+    cat.includes('รายงาน') ||
+    cat.includes('เอกสาร') ||
+    cat.includes('แถลงการณ์')
+  ) {
     return 'report';
   }
   if (work.mediaType === 'infographic' || cat.includes('อินโฟกราฟิก') || badge.includes('infographic')) {
     return 'infographic';
   }
-  if (work.mediaType === 'photo' || cat.includes('ภาพนิ่ง')) {
+  if (work.mediaType === 'photo' || cat.includes('ภาพนิ่ง') || cat.includes('ภาพข่าว')) {
     return 'photo';
   }
   if (
     work.resolution === '9:16' ||
     badge.includes('9:16') ||
     badge.includes('reel') ||
-    badge.includes('short')
+    badge.includes('short') ||
+    badge.includes('tiktok') ||
+    badge.includes('คลิปสั้น') ||
+    badge.includes('แนวตั้ง') ||
+    urlText.includes('youtube.com/shorts/') ||
+    urlText.includes('youtu.be/shorts/') ||
+    urlText.includes('/reel/') ||
+    urlText.includes('/reels/') ||
+    urlText.includes('tiktok.com/') ||
+    title.includes('คลิปสั้น') ||
+    title.includes('แนวตั้ง') ||
+    title.includes('(shorts)') ||
+    cat.includes('คลิปสั้น') ||
+    cat.includes('แนวตั้ง')
   ) {
     return 'short';
   }
   return 'video';
 };
 
-export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ works }) => {
+const getWorkSortTimestamp = (work: PublishedWork): number => {
+  const rawDate = (work.publishDate || '').trim();
+  if (rawDate) {
+    const isoMatch = rawDate.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?/);
+    if (isoMatch) {
+      let year = parseInt(isoMatch[1], 10);
+      const month = parseInt(isoMatch[2], 10);
+      const day = isoMatch[3] ? parseInt(isoMatch[3], 10) : 1;
+      if (month >= 1 && month <= 12) {
+        if (year > 2400) year -= 543;
+        return Date.UTC(year, month - 1, day);
+      }
+    }
+    const parsed = Date.parse(rawDate);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  const updatedMs = work.updatedAt ? Date.parse(work.updatedAt) : NaN;
+  if (!Number.isNaN(updatedMs)) return updatedMs;
+  const idNum = Number((work.id || '').replace(/\D+/g, ''));
+  return Number.isFinite(idNum) ? idNum : 0;
+};
+
+const SHELF_INITIAL_COUNT = 24;
+const SHELF_LOAD_STEP = 24;
+const GRID_INITIAL_COUNT = 36;
+const GRID_LOAD_STEP = 36;
+
+export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
+  works,
+  isSyncing = false,
+  remoteTotal = null,
+  remoteCounts = null,
+  fullArchiveLoaded = false,
+  quotaInterrupted = false,
+  onLoadFullArchive,
+  onRetryLoad,
+}) => {
   const { isClean } = useSiteTheme();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedType, setSelectedType] = useState<'all' | MediaGroupKey>('all');
@@ -205,12 +270,58 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [modalVideoPlaying, setModalVideoPlaying] = useState<boolean>(true);
   const [modalMuted, setModalMuted] = useState<boolean>(false);
+  const [shelfLimits, setShelfLimits] = useState<Partial<Record<MediaGroupKey, number>>>({});
+  const [gridLimit, setGridLimit] = useState<number>(GRID_INITIAL_COUNT);
 
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  const searchedWorks = works.filter((work) => {
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
+  useEffect(() => {
+    setGridLimit(GRID_INITIAL_COUNT);
+    setShelfLimits({});
+  }, [searchQuery, selectedType]);
+
+  // Trigger on-demand full archive download ONLY when user actually searches (debounced)
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed || fullArchiveLoaded || isSyncing || !onLoadFullArchive) return;
+    const timer = window.setTimeout(() => {
+      onLoadFullArchive();
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, fullArchiveLoaded, isSyncing, onLoadFullArchive]);
+
+  const getDisplayTotalCount = (groupKey?: MediaGroupKey): number => {
+    if (searchQuery.trim() || fullArchiveLoaded || !remoteCounts) {
+      if (!groupKey) return searchedWorks.length;
+      return groupedWorks[groupKey].length;
+    }
+    if (!groupKey) {
+      return Math.max(searchedWorks.length, remoteCounts.total);
+    }
+    if (groupKey === 'photo') return Math.max(groupedWorks.photo.length, remoteCounts.photo);
+    if (groupKey === 'infographic') {
+      return Math.max(groupedWorks.infographic.length, remoteCounts.infographic);
+    }
+    if (groupKey === 'report') return Math.max(groupedWorks.report.length, remoteCounts.report);
+    // video + short share Firestore mediaType === 'video'
+    return groupedWorks[groupKey].length;
+  };
+
+  const sortedWorks = useMemo(() => {
+    return [...works].sort((a, b) => {
+      const dateDiff = getWorkSortTimestamp(b) - getWorkSortTimestamp(a);
+      if (dateDiff !== 0) return dateDiff;
+      const updA = a.updatedAt ? Date.parse(a.updatedAt) || 0 : 0;
+      const updB = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
+      if (updB !== updA) return updB - updA;
+      return String(b.id || '').localeCompare(String(a.id || ''));
+    });
+  }, [works]);
+
+  const searchedWorks = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return sortedWorks;
+    return sortedWorks.filter((work) => {
       const titleMatch = work.title?.toLowerCase().includes(q);
       const descMatch = work.description?.toLowerCase().includes(q);
       const catMatch = work.category?.toLowerCase().includes(q);
@@ -218,21 +329,22 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
       const creatorMatch = work.creator?.toLowerCase().includes(q);
       const resMatch = work.resolution?.toLowerCase().includes(q);
       return titleMatch || descMatch || catMatch || badgeMatch || creatorMatch || resMatch;
-    }
-    return true;
-  });
+    });
+  }, [sortedWorks, searchQuery]);
 
-  const groupedWorks: Record<MediaGroupKey, PublishedWork[]> = {
-    video: [],
-    short: [],
-    infographic: [],
-    photo: [],
-    report: [],
-  };
-
-  searchedWorks.forEach((work) => {
-    groupedWorks[classifyWorkMediaGroup(work)].push(work);
-  });
+  const groupedWorks = useMemo(() => {
+    const groups: Record<MediaGroupKey, PublishedWork[]> = {
+      video: [],
+      short: [],
+      infographic: [],
+      photo: [],
+      report: [],
+    };
+    searchedWorks.forEach((work) => {
+      groups[classifyWorkMediaGroup(work)].push(work);
+    });
+    return groups;
+  }, [searchedWorks]);
 
   const filteredWorks =
     selectedType === 'all' ? searchedWorks : groupedWorks[selectedType] || [];
@@ -275,10 +387,10 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
     setActiveModalWork(null);
   };
 
-  // Helper to extract YouTube video ID if URL is from YouTube
+  // Helper to extract YouTube video ID if URL is from YouTube (including Shorts)
   const getYouTubeEmbedUrl = (url?: string) => {
     if (!url) return null;
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|shorts\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
     return match && match[2].length === 11
       ? `https://www.youtube.com/embed/${match[2]}?autoplay=1&rel=0`
@@ -286,6 +398,9 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
   };
 
   const getResolutionConfig = (work: PublishedWork): ResolutionConfig => {
+    if (classifyWorkMediaGroup(work) === 'short') {
+      return RESOLUTION_STYLES['9:16'];
+    }
     const resKey = work.resolution || (work.mediaType === 'video' ? '16:9' : '4:3');
     return RESOLUTION_STYLES[resKey] || RESOLUTION_STYLES['16:9'];
   };
@@ -421,14 +536,50 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
           }`}
         >
           <div className="w-full sm:w-auto overflow-hidden">
-            <h2
-              className={`text-base min-[360px]:text-lg sm:text-2xl lg:text-3xl font-extrabold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${
-                isClean ? 'text-slate-900' : 'text-white'
-              }`}
-              title="คลังสื่อดิจิทัล สำนักประชาสัมพันธ์และสื่อสารองค์กร"
-            >
-              คลังสื่อดิจิทัล สำนักประชาสัมพันธ์และสื่อสารองค์กร
-            </h2>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2
+                className={`text-base min-[360px]:text-lg sm:text-2xl lg:text-3xl font-extrabold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${
+                  isClean ? 'text-slate-900' : 'text-white'
+                }`}
+                title="คลังสื่อดิจิทัล สำนักประชาสัมพันธ์และสื่อสารองค์กร"
+              >
+                คลังสื่อดิจิทัล สำนักประชาสัมพันธ์และสื่อสารองค์กร
+              </h2>
+              {isSyncing && (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
+                    isClean
+                      ? 'bg-[#fff6d6] border-[#d4af37]/70 text-[#7a5000]'
+                      : 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+                  }`}
+                >
+                  กำลังโหลดคลังสื่อ {works.length.toLocaleString('th-TH')}
+                  {typeof remoteTotal === 'number' && remoteTotal > 0
+                    ? ` / ${remoteTotal.toLocaleString('th-TH')}`
+                    : ''}{' '}
+                  รายการ...
+                </span>
+              )}
+              {!isSyncing && quotaInterrupted && onRetryLoad && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playDigitalSound('click');
+                    onRetryLoad();
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors ${
+                    isClean
+                      ? 'bg-amber-100 hover:bg-amber-200 border-amber-500/60 text-amber-900'
+                      : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200'
+                  }`}
+                >
+                  โหลดข้อมูลคลังสื่อเพิ่มเติมอีกครั้ง
+                  {typeof remoteTotal === 'number' && remoteTotal > 0
+                    ? ` (${works.length.toLocaleString('th-TH')}/${remoteTotal.toLocaleString('th-TH')})`
+                    : ''}
+                </button>
+              )}
+            </div>
           </div>
 
           {/* COMPREHENSIVE SEARCH BAR */}
@@ -441,7 +592,12 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหาคลิป สารคดี อินโฟกราฟิก หรือหัวข้อข่าว..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && searchQuery.trim() && !fullArchiveLoaded && onLoadFullArchive) {
+                    onLoadFullArchive();
+                  }
+                }}
+                placeholder="ค้นหาคลิป สารคดี อินโฟกราฟิก หรือหัวข้อข่าวทั้งหมด..."
                 className={`w-full pl-10 pr-9 py-2.5 rounded-xl border focus:outline-none text-sm shadow-inner transition-all focus:ring-4 ${
                   isClean
                     ? 'bg-[#fffdf9] border-[#d4af37]/60 focus:border-[#b8860b] text-slate-900 placeholder-slate-500 focus:ring-[#d4af37]/20'
@@ -495,12 +651,12 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                     : 'bg-slate-800 text-slate-300'
               }`}
             >
-              {searchedWorks.length}
+              {getDisplayTotalCount().toLocaleString('th-TH')}
             </span>
           </button>
 
           {MEDIA_GROUP_CONFIGS.map((group) => {
-            const count = groupedWorks[group.key].length;
+            const count = getDisplayTotalCount(group.key);
             if (group.key === 'report' && count === 0) return null;
             const IconComp = group.Icon;
             const isActive = selectedType === group.key;
@@ -512,6 +668,9 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                 onClick={() => {
                   playDigitalSound('tab');
                   setSelectedType(group.key);
+                  if (!fullArchiveLoaded && onLoadFullArchive) {
+                    onLoadFullArchive();
+                  }
                 }}
                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                   isActive
@@ -534,7 +693,7 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                         : 'bg-slate-800 text-slate-300'
                   }`}
                 >
-                  {count}
+                  {count.toLocaleString('th-TH')}
                 </span>
               </button>
             );
@@ -587,7 +746,7 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                                 : 'bg-white/10 text-cyan-200 border-white/15'
                             }`}
                           >
-                            {items.length} รายการ
+                            {getDisplayTotalCount(group.key).toLocaleString('th-TH')} รายการ
                           </span>
                         </div>
                         <p className={`text-xs font-medium ${isClean ? 'text-slate-700' : 'text-slate-400'}`}>
@@ -601,6 +760,9 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                       onClick={() => {
                         playDigitalSound('tab');
                         setSelectedType(group.key);
+                        if (!fullArchiveLoaded && onLoadFullArchive) {
+                          onLoadFullArchive();
+                        }
                       }}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
                         isClean
@@ -650,70 +812,117 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                       className="flex items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto overflow-y-hidden overscroll-y-auto scroll-smooth snap-x py-1 no-scrollbar cursor-grab active:cursor-grabbing touch-auto"
                       style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                     >
-                      {items.map((work) => {
-                        const resConfig = getResolutionConfig(work);
-                        const cardSizeClass = isVerticalShelf
-                          ? 'w-[128px] sm:w-[175px] h-[225px] sm:h-[305px]'
-                          : group.key === 'infographic' || group.key === 'photo'
-                            ? 'w-[220px] sm:w-[290px] h-[155px] sm:h-[205px]'
-                            : resConfig.containerClass;
+                      {(() => {
+                        const visibleCount = shelfLimits[group.key] ?? SHELF_INITIAL_COUNT;
+                        const visibleItems = items.slice(0, visibleCount);
+                        const remainingCount = items.length - visibleItems.length;
 
                         return (
-                          <div
-                            key={`${group.key}-${work.id}`}
-                            onClick={() => handleOpenCard(work)}
-                            className={`group relative shrink-0 snap-start rounded-xl overflow-hidden cursor-pointer border shadow-sm hover:shadow-xl hover:ring-2 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] hover:z-10 ${
-                              isClean ? 'bg-[#f4ebd4] border-[#d4af37]/60' : 'bg-[#081942] border-slate-800'
-                            } ${group.ringHover} ${cardSizeClass}`}
-                            title={`คลิกเปิดดู: ${work.title}`}
-                          >
-                            <div className={`relative w-full h-full overflow-hidden transform-gpu ${isClean ? 'bg-[#f4ebd4]' : 'bg-[#081942]'}`}>
-                              <img
-                                src={work.imageUrl}
-                                alt={work.title}
-                                referrerPolicy="no-referrer"
-                                loading="eager"
-                                decoding="async"
-                                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 transform-gpu"
-                                onError={(e) => {
-                                  const target = e.target as HTMLImageElement;
-                                  target.onerror = null;
-                                  target.src = '/assets/images/sai_audit_hero_1791689796943.jpg';
-                                }}
-                              />
+                          <>
+                            {visibleItems.map((work) => {
+                              const resConfig = getResolutionConfig(work);
+                              const cardSizeClass = isVerticalShelf
+                                ? 'w-[128px] sm:w-[175px] h-[225px] sm:h-[305px]'
+                                : group.key === 'infographic' || group.key === 'photo'
+                                  ? 'w-[220px] sm:w-[290px] h-[155px] sm:h-[205px]'
+                                  : resConfig.containerClass;
 
-                              {/* Top-Left Media Type Tag */}
-                              <span
-                                className={`absolute top-1.5 left-1.5 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-bold border shadow-sm ${
-                                  isClean ? group.cleanBadge : group.darkBadge
-                                }`}
-                              >
-                                <IconComp className="w-2.5 h-2.5 shrink-0" />
-                                <span className="truncate max-w-[95px]">{group.shortLabel}</span>
-                              </span>
+                              return (
+                                <div
+                                  key={`${group.key}-${work.id}`}
+                                  onClick={() => handleOpenCard(work)}
+                                  className={`group relative shrink-0 snap-start rounded-xl overflow-hidden cursor-pointer border shadow-sm hover:shadow-xl hover:ring-2 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] hover:z-10 ${
+                                    isClean ? 'bg-[#f4ebd4] border-[#d4af37]/60' : 'bg-[#081942] border-slate-800'
+                                  } ${group.ringHover} ${cardSizeClass}`}
+                                  title={`คลิกเปิดดู: ${work.title}`}
+                                >
+                                  <div className={`relative w-full h-full overflow-hidden ${isClean ? 'bg-[#f4ebd4]' : 'bg-[#081942]'}`}>
+                                    <img
+                                      src={work.imageUrl}
+                                      alt={work.title}
+                                      referrerPolicy="no-referrer"
+                                      loading="lazy"
+                                      decoding="async"
+                                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                      onError={(e) => {
+                                        const target = e.target as HTMLImageElement;
+                                        target.onerror = null;
+                                        target.src = '/assets/images/sai_audit_hero_1791689796943.jpg';
+                                      }}
+                                    />
 
-                              {/* Top-Right Resolution Tag */}
-                              <span
-                                className={`hidden sm:inline-block absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded text-[9px] font-bold shadow-sm ${resConfig.badgeColor}`}
-                              >
-                                {resConfig.badge}
-                              </span>
+                                    {/* Top Media & Resolution Badges (non-overlapping flex row) */}
+                                    <div className="absolute top-1.5 inset-x-1.5 z-20 flex items-center justify-between gap-1 pointer-events-none">
+                                      <span
+                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-bold border shadow-sm min-w-0 ${
+                                          isClean ? group.cleanBadge : group.darkBadge
+                                        }`}
+                                      >
+                                        <IconComp className="w-2.5 h-2.5 shrink-0" />
+                                        <span className="truncate">{group.shortLabel}</span>
+                                      </span>
 
-                              {/* Card Title Bottom Overlay */}
-                              <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/80 to-transparent pt-6 pb-2 px-2 sm:px-2.5 pointer-events-none transform-gpu">
-                                <div className="flex items-end justify-between gap-1.5">
-                                  <h4 className="text-xs sm:text-sm font-bold text-white drop-shadow line-clamp-2 leading-snug group-hover:text-amber-300 transition-colors flex-1">
-                                    {work.title}
-                                  </h4>
-                                  <div className="shrink-0 p-1 rounded-md bg-white/15 text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <ExternalLink className="w-3 h-3" />
+                                      {!isVerticalShelf && (
+                                        <span
+                                          className={`hidden sm:inline-block shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold shadow-sm ${resConfig.badgeColor}`}
+                                        >
+                                          {resConfig.badge}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {/* Card Title Bottom Overlay */}
+                                    <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/80 to-transparent pt-6 pb-2 px-2 sm:px-2.5 pointer-events-none">
+                                      <div className="flex items-end justify-between gap-1.5">
+                                        <h4 className="text-xs sm:text-sm font-bold text-white drop-shadow line-clamp-2 leading-snug group-hover:text-amber-300 transition-colors flex-1">
+                                          {work.title}
+                                        </h4>
+                                        <div className="shrink-0 p-1 rounded-md bg-white/15 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                                          <ExternalLink className="w-3 h-3" />
+                                        </div>
+                                      </div>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            </div>
-                          </div>
+                              );
+                            })}
+
+                            {(remainingCount > 0 || (!fullArchiveLoaded && getDisplayTotalCount(group.key) > items.length)) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playDigitalSound('click');
+                                  if (!fullArchiveLoaded && onLoadFullArchive) {
+                                    onLoadFullArchive();
+                                  }
+                                  setShelfLimits((prev) => ({
+                                    ...prev,
+                                    [group.key]: (prev[group.key] ?? SHELF_INITIAL_COUNT) + SHELF_LOAD_STEP,
+                                  }));
+                                }}
+                                className={`shrink-0 snap-start rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 px-4 text-center transition-all cursor-pointer ${
+                                  isVerticalShelf
+                                    ? 'w-[128px] sm:w-[175px] h-[225px] sm:h-[305px]'
+                                    : 'w-[170px] sm:w-[220px] h-[155px] sm:h-[205px]'
+                                } ${
+                                  isClean
+                                    ? 'bg-[#fffaf0]/90 hover:bg-[#fff2ce] border-[#d4af37]/70 text-[#7a5000]'
+                                    : 'bg-[#081942]/80 hover:bg-cyan-500/15 border-cyan-500/40 text-cyan-200'
+                                }`}
+                                title={`โหลดเพิ่มเติม`}
+                              >
+                                <LayoutGrid className="w-6 h-6 opacity-80" />
+                                <span className="text-xs sm:text-sm font-extrabold">
+                                  โหลดเพิ่มเติม
+                                </span>
+                                <span className="text-[11px] opacity-80 font-mono">
+                                  เหลืออีก {Math.max(remainingCount, getDisplayTotalCount(group.key) - visibleItems.length).toLocaleString('th-TH')} รายการ
+                                </span>
+                              </button>
+                            )}
+                          </>
                         );
-                      })}
+                      })()}
                     </div>
                   </div>
                 </div>
@@ -746,7 +955,7 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                     </div>
                     <div>
                       <h3 className={`text-base sm:text-xl font-extrabold ${isClean ? 'text-slate-900' : 'text-white'}`}>
-                        {activeGroup.label} ({filteredWorks.length} รายการ)
+                        {activeGroup.label} ({getDisplayTotalCount(activeGroup.key).toLocaleString('th-TH')} รายการ)
                       </h3>
                       <p className={`text-xs sm:text-sm ${isClean ? 'text-slate-700' : 'text-slate-300'}`}>
                         {activeGroup.description}
@@ -772,62 +981,94 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({ wo
                 </div>
 
                 {filteredWorks.length > 0 && (
-                  <div
-                    className={`grid gap-3 sm:gap-4 ${
-                      isVerticalGrid
-                        ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
-                        : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-                    }`}
-                  >
-                    {filteredWorks.map((work) => {
-                      const resConfig = getResolutionConfig(work);
-                      return (
-                        <div
-                          key={`filtered-${work.id}`}
-                          onClick={() => handleOpenCard(work)}
-                          className={`group relative rounded-xl overflow-hidden cursor-pointer border shadow-sm hover:shadow-xl hover:ring-2 transition-all duration-200 hover:scale-[1.01] ${
-                            isClean ? 'bg-[#f4ebd4] border-[#d4af37]/60' : 'bg-[#081942] border-slate-800'
-                          } ${activeGroup.ringHover} ${isVerticalGrid ? 'aspect-[9/16]' : 'aspect-video'}`}
-                          title={`คลิกเปิดดู: ${work.title}`}
-                        >
-                          <img
-                            src={work.imageUrl}
-                            alt={work.title}
-                            referrerPolicy="no-referrer"
-                            loading="eager"
-                            decoding="async"
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 transform-gpu"
-                            onError={(e) => {
-                              const target = e.target as HTMLImageElement;
-                              target.onerror = null;
-                              target.src = '/assets/images/sai_audit_hero_1791689796943.jpg';
-                            }}
-                          />
-                          <span
-                            className={`absolute top-2 left-2 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border shadow-sm ${
-                              isClean ? activeGroup.cleanBadge : activeGroup.darkBadge
-                            }`}
+                  <>
+                    <div
+                      className={`grid gap-3 sm:gap-4 ${
+                        isVerticalGrid
+                          ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
+                          : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+                      }`}
+                    >
+                      {filteredWorks.slice(0, gridLimit).map((work) => {
+                        const resConfig = getResolutionConfig(work);
+                        return (
+                          <div
+                            key={`filtered-${work.id}`}
+                            onClick={() => handleOpenCard(work)}
+                            className={`group relative rounded-xl overflow-hidden cursor-pointer border shadow-sm hover:shadow-xl hover:ring-2 transition-all duration-200 hover:scale-[1.01] ${
+                              isClean ? 'bg-[#f4ebd4] border-[#d4af37]/60' : 'bg-[#081942] border-slate-800'
+                            } ${activeGroup.ringHover} ${isVerticalGrid ? 'aspect-[9/16]' : 'aspect-video'}`}
+                            title={`คลิกเปิดดู: ${work.title}`}
                           >
-                            <ActiveIcon className="w-3 h-3 shrink-0" />
-                            <span>{activeGroup.shortLabel}</span>
-                          </span>
-                          <span
-                            className={`absolute top-2 right-2 z-20 px-1.5 py-0.5 rounded text-[10px] font-bold shadow-sm ${resConfig.badgeColor}`}
-                          >
-                            {resConfig.badge}
-                          </span>
-                          <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/80 to-transparent pt-8 pb-2.5 px-3 pointer-events-none">
-                            <div className="flex items-end justify-between gap-2">
-                              <h4 className="text-xs sm:text-sm font-bold text-white drop-shadow line-clamp-2 leading-snug group-hover:text-amber-300 transition-colors flex-1">
-                                {work.title}
-                              </h4>
-                              <ExternalLink className="w-3.5 h-3.5 text-cyan-300 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            <img
+                              src={work.imageUrl}
+                              alt={work.title}
+                              referrerPolicy="no-referrer"
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.onerror = null;
+                                target.src = '/assets/images/sai_audit_hero_1791689796943.jpg';
+                              }}
+                            />
+                            <div className="absolute top-2 inset-x-2 z-20 flex items-center justify-between gap-1.5 pointer-events-none">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border shadow-sm min-w-0 ${
+                                  isClean ? activeGroup.cleanBadge : activeGroup.darkBadge
+                                }`}
+                              >
+                                <ActiveIcon className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{activeGroup.shortLabel}</span>
+                              </span>
+                              {!isVerticalGrid && (
+                                <span
+                                  className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold shadow-sm ${resConfig.badgeColor}`}
+                                >
+                                  {resConfig.badge}
+                                </span>
+                              )}
+                            </div>
+                            <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/80 to-transparent pt-8 pb-2.5 px-3 pointer-events-none">
+                              <div className="flex items-end justify-between gap-2">
+                                <h4 className="text-xs sm:text-sm font-bold text-white drop-shadow line-clamp-2 leading-snug group-hover:text-amber-300 transition-colors flex-1">
+                                  {work.title}
+                                </h4>
+                                <ExternalLink className="w-3.5 h-3.5 text-cyan-300 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+
+                    {filteredWorks.length > gridLimit && (
+                      <div className="mt-6 flex flex-col items-center gap-2">
+                        <p className={`text-xs font-medium ${isClean ? 'text-slate-700' : 'text-slate-300'}`}>
+                          แสดง {Math.min(gridLimit, filteredWorks.length).toLocaleString('th-TH')} จาก{' '}
+                          {filteredWorks.length.toLocaleString('th-TH')} รายการ
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playDigitalSound('click');
+                            setGridLimit((prev) => prev + GRID_LOAD_STEP);
+                          }}
+                          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold border shadow-md transition-all cursor-pointer ${
+                            isClean
+                              ? 'bg-gradient-to-r from-[#d4af37] to-[#c5961b] hover:brightness-105 text-slate-950 border-[#b8860b]'
+                              : 'bg-cyan-500/20 hover:bg-cyan-500/30 border-cyan-400/50 text-cyan-200'
+                          }`}
+                        >
+                          <span>
+                            โหลดเพิ่มเติม (+{Math.min(GRID_LOAD_STEP, filteredWorks.length - gridLimit).toLocaleString('th-TH')} รายการ)
+                          </span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             );

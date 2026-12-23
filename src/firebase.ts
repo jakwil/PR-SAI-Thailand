@@ -445,11 +445,167 @@ function clearLocalDeletedKeys() {
   }
 }
 
-const PUBLIC_CACHE_KEY = 'sai_public_cache_v2';
+export class FirestoreQuotaError extends Error {
+  constructor(message = 'Firestore daily quota exceeded') {
+    super(message);
+    this.name = 'FirestoreQuotaError';
+  }
+}
+
+export function isFirestoreQuotaError(err: unknown): boolean {
+  if (!err) return false;
+  if (err instanceof FirestoreQuotaError) return true;
+  const code = typeof (err as any)?.code === 'string' || typeof (err as any)?.code === 'number'
+    ? String((err as any).code).toLowerCase()
+    : '';
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    code === 'resource-exhausted' ||
+    code === '429' ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('resource-exhausted') ||
+    msg.includes('quota limit exceeded') ||
+    msg.includes('quota exceeded') ||
+    msg.includes(': 429')
+  );
+}
+
+const PUBLIC_CACHE_KEY = 'sai_public_cache_v4';
+const LEGACY_PUBLIC_CACHE_KEYS = ['sai_public_cache_v3', 'sai_public_cache_v2'];
+const PUBLIC_CACHE_META_KEY = 'sai_public_cache_meta_v4';
+const LEGACY_PUBLIC_CACHE_META_KEY = 'sai_public_cache_meta_v3';
+const PUBLIC_IDB_NAME = 'sai_public_cache_idb_v2';
+const PUBLIC_IDB_STORE = 'snapshots';
+const PUBLIC_IDB_RECORD_KEY = 'public_app_data';
+const MAX_LOCALSTORAGE_CHARS = 1_800_000;
+
+export interface PublishedWorksCounts {
+  total: number;
+  video: number;
+  photo: number;
+  infographic: number;
+  report: number;
+}
+
+interface PublicCacheMeta {
+  revision: string;
+  worksCount: number;
+  complete?: boolean;
+  coverReady?: boolean;
+  counts?: PublishedWorksCounts | null;
+  savedAt: number;
+}
+
+interface PublicCacheRecord {
+  data: Partial<AppData>;
+  meta: PublicCacheMeta | null;
+}
+
+function openPublicCacheDb(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || typeof window.indexedDB === 'undefined') {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(PUBLIC_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const dbInstance = req.result;
+        if (!dbInstance.objectStoreNames.contains(PUBLIC_IDB_STORE)) {
+          dbInstance.createObjectStore(PUBLIC_IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function readPublicCacheFromIdb(): Promise<PublicCacheRecord | null> {
+  const idb = await openPublicCacheDb();
+  if (!idb) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = idb.transaction(PUBLIC_IDB_STORE, 'readonly');
+      const store = tx.objectStore(PUBLIC_IDB_STORE);
+      const req = store.get(PUBLIC_IDB_RECORD_KEY);
+      req.onsuccess = () => {
+        idb.close();
+        const val = req.result as PublicCacheRecord | undefined;
+        if (val && typeof val === 'object' && val.data && typeof val.data === 'object') {
+          resolve(val);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => {
+        idb.close();
+        resolve(null);
+      };
+    } catch {
+      idb.close();
+      resolve(null);
+    }
+  });
+}
+
+async function writePublicCacheToIdb(record: PublicCacheRecord): Promise<void> {
+  const idb = await openPublicCacheDb();
+  if (!idb) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = idb.transaction(PUBLIC_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(PUBLIC_IDB_STORE);
+      store.put(record, PUBLIC_IDB_RECORD_KEY);
+      tx.oncomplete = () => {
+        idb.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        idb.close();
+        resolve();
+      };
+      tx.onabort = () => {
+        idb.close();
+        resolve();
+      };
+    } catch {
+      idb.close();
+      resolve();
+    }
+  });
+}
+
+function buildCompactCacheData(data: Partial<AppData>): Partial<AppData> {
+  const compact: Partial<AppData> = {};
+  if (Array.isArray(data.heroStories)) compact.heroStories = data.heroStories.slice(0, 10);
+  if (Array.isArray(data.knowledgeBase)) compact.knowledgeBase = data.knowledgeBase;
+  if (Array.isArray(data.publishedWorks)) compact.publishedWorks = data.publishedWorks;
+  if (Array.isArray(data.viralClips)) compact.viralClips = data.viralClips;
+  if (Array.isArray(data.incidentTimeline)) compact.incidentTimeline = data.incidentTimeline;
+  if (Array.isArray(data.groupWorks)) compact.groupWorks = data.groupWorks;
+  if (data.musicSettings) compact.musicSettings = data.musicSettings;
+  if (data.chatbotSettings) compact.chatbotSettings = data.chatbotSettings;
+  if (data.marqueeTicker) compact.marqueeTicker = data.marqueeTicker;
+  return compact;
+}
+
+function clearLegacyPublicCache(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    LEGACY_PUBLIC_CACHE_KEYS.forEach((k) => window.localStorage.removeItem(k));
+    window.localStorage.removeItem(LEGACY_PUBLIC_CACHE_META_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function getCachedAppDataSnapshot(): Partial<AppData> | null {
   if (typeof window === 'undefined') return null;
   try {
+    clearLegacyPublicCache();
     const raw = window.localStorage.getItem(PUBLIC_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
@@ -460,23 +616,122 @@ export function getCachedAppDataSnapshot(): Partial<AppData> | null {
   }
 }
 
-export function saveCachedAppDataSnapshot(data: Partial<AppData>): void {
+export async function loadCachedAppDataSnapshotAsync(): Promise<Partial<AppData> | null> {
+  clearLegacyPublicCache();
+  const idbRecord = await readPublicCacheFromIdb();
+  if (idbRecord?.data && Object.keys(idbRecord.data).length > 0) {
+    return idbRecord.data;
+  }
+  return getCachedAppDataSnapshot();
+}
+
+function getCachedAppDataMeta(): PublicCacheMeta | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(PUBLIC_CACHE_META_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.revision) return null;
+    return parsed as PublicCacheMeta;
+  } catch {
+    return null;
+  }
+}
+
+function looksLikeDefaultSeedWorks(works?: PublishedWork[]): boolean {
+  if (!Array.isArray(works) || works.length === 0) return false;
+  if (works.length > 30) return false;
+  const seedLikeCount = works.filter((w) => /^work-(v-reel|video-|cinema-|info-|photo-)/.test(w.id || '')).length;
+  return seedLikeCount / works.length >= 0.7;
+}
+
+export function saveCachedAppDataSnapshot(
+  data: Partial<AppData>,
+  revision?: string,
+  options?: { complete?: boolean; coverReady?: boolean; counts?: PublishedWorksCounts | null }
+): void {
   if (typeof window === 'undefined') return;
   try {
-    const compact: Partial<AppData> = {};
-    if (Array.isArray(data.heroStories)) compact.heroStories = data.heroStories.slice(0, 10);
-    if (Array.isArray(data.knowledgeBase)) compact.knowledgeBase = data.knowledgeBase;
-    if (Array.isArray(data.publishedWorks)) compact.publishedWorks = data.publishedWorks;
-    if (Array.isArray(data.viralClips)) compact.viralClips = data.viralClips;
-    if (Array.isArray(data.incidentTimeline)) compact.incidentTimeline = data.incidentTimeline;
-    if (Array.isArray(data.groupWorks)) compact.groupWorks = data.groupWorks;
-    if (data.musicSettings) compact.musicSettings = data.musicSettings;
-    if (data.chatbotSettings) compact.chatbotSettings = data.chatbotSettings;
-    if (data.marqueeTicker) compact.marqueeTicker = data.marqueeTicker;
-    const serialized = JSON.stringify(compact);
-    // Guard against exceeding localStorage quota (e.g. if large inline data URLs exist)
-    if (serialized.length <= 1_500_000) {
-      window.localStorage.setItem(PUBLIC_CACHE_KEY, serialized);
+    clearLegacyPublicCache();
+    const compact = buildCompactCacheData(data);
+    const worksCount = compact.publishedWorks?.length || 0;
+    const isSeedOnly = looksLikeDefaultSeedWorks(compact.publishedWorks);
+
+    // Never persist default mock works into cache as a valid live snapshot
+    if (isSeedOnly && options?.complete !== true && options?.coverReady !== true) {
+      return;
+    }
+
+    const existingMeta = getCachedAppDataMeta();
+    const effectiveComplete =
+      typeof options?.complete === 'boolean'
+        ? options.complete
+        : existingMeta?.complete && worksCount >= (existingMeta.worksCount || 0)
+          ? true
+          : false;
+    const effectiveCoverReady =
+      typeof options?.coverReady === 'boolean'
+        ? options.coverReady
+        : effectiveComplete || Boolean(existingMeta?.coverReady);
+    const effectiveCounts = options?.counts ?? existingMeta?.counts ?? null;
+
+    const meta: PublicCacheMeta | null = revision
+      ? {
+          revision,
+          worksCount,
+          complete: effectiveComplete,
+          coverReady: effectiveCoverReady,
+          counts: effectiveCounts,
+          savedAt: Date.now(),
+        }
+      : existingMeta
+        ? {
+            ...existingMeta,
+            worksCount: Math.max(worksCount, existingMeta.worksCount || 0),
+            coverReady: effectiveCoverReady,
+            counts: effectiveCounts,
+            savedAt: Date.now(),
+          }
+        : null;
+
+    // Avoid overwriting a large cached dataset with a smaller partial snapshot when no explicit complete flag is passed
+    if (
+      !options?.complete &&
+      !options?.coverReady &&
+      existingMeta?.complete &&
+      existingMeta.worksCount > 50 &&
+      worksCount < existingMeta.worksCount
+    ) {
+      return;
+    }
+
+    // Also never shrink a complete archive cache with a cover-only snapshot of the exact same revision
+    if (
+      existingMeta?.complete &&
+      revision &&
+      existingMeta.revision === revision &&
+      existingMeta.worksCount > worksCount &&
+      !options?.complete
+    ) {
+      return;
+    }
+
+    // Always persist full snapshot asynchronously in IndexedDB (handles 2,000+ docs without 5MB overflow)
+    void writePublicCacheToIdb({ data: compact, meta });
+
+    // Only mirror into localStorage if safely below the 5MB UTF-16 quota
+    try {
+      const serialized = JSON.stringify(compact);
+      if (serialized.length <= MAX_LOCALSTORAGE_CHARS) {
+        window.localStorage.setItem(PUBLIC_CACHE_KEY, serialized);
+      } else {
+        window.localStorage.removeItem(PUBLIC_CACHE_KEY);
+      }
+      if (meta) {
+        window.localStorage.setItem(PUBLIC_CACHE_META_KEY, JSON.stringify(meta));
+      }
+    } catch {
+      // Ignore localStorage quota errors; IndexedDB holds the full snapshot
     }
   } catch {
     // Ignore storage quota or private-mode errors gracefully
@@ -528,6 +783,9 @@ async function fetchDocViaRest<T>(docPath: string, signal?: AbortSignal): Promis
   if (res.status === 404) {
     return { exists: false };
   }
+  if (res.status === 429) {
+    throw new FirestoreQuotaError(`REST GET ${docPath} quota exceeded (429)`);
+  }
   if (!res.ok) {
     throw new Error(`REST GET ${docPath} failed: ${res.status}`);
   }
@@ -538,10 +796,260 @@ async function fetchDocViaRest<T>(docPath: string, signal?: AbortSignal): Promis
   return { exists: true, data: decodeFirestoreFields(json.fields) as T };
 }
 
-async function fetchCollectionViaRest<T extends { id: string }>(
+function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const id = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(id);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function fetchCollectionCountViaRest(
   collectionId: AppCollectionName,
   signal?: AbortSignal
-): Promise<T[]> {
+): Promise<number | null> {
+  try {
+    const url = `${FIRESTORE_REST_BASE}:runAggregationQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredAggregationQuery: {
+          aggregations: [{ alias: 'count', count: {} }],
+          structuredQuery: { from: [{ collectionId }] },
+        },
+      }),
+      signal,
+    });
+    if (res.status === 429) {
+      throw new FirestoreQuotaError(`REST count ${collectionId} quota exceeded (429)`);
+    }
+    if (!res.ok) return null;
+    const rows = await res.json();
+    const rawCount = rows?.[0]?.result?.aggregateFields?.count?.integerValue;
+    const parsed = Number(rawCount);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  } catch (err) {
+    if (isFirestoreQuotaError(err)) throw err;
+    return null;
+  }
+}
+
+interface RestCollectionResult<T> {
+  items: T[];
+  partial: boolean;
+  quotaExceeded: boolean;
+}
+
+async function fetchCollectionViaRest<T extends { id: string }>(
+  collectionId: AppCollectionName,
+  signal?: AbortSignal,
+  options?: {
+    pageSize?: number;
+    direction?: 'ASCENDING' | 'DESCENDING';
+    paceMs?: number;
+    onProgress?: (items: T[], done: boolean) => void;
+  }
+): Promise<RestCollectionResult<T>> {
+  const url = `${FIRESTORE_REST_BASE}:runQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+  const PAGE_SIZE = options?.pageSize ?? 300;
+  const MAX_PAGES = 40;
+  const direction = options?.direction ?? 'ASCENDING';
+  const paceMs = options?.paceMs ?? 0;
+  const items: T[] = [];
+  const seenIds = new Set<string>();
+  let lastDocName: string | null = null;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    if (page > 0 && paceMs > 0) {
+      await sleepWithAbort(paceMs, signal);
+    }
+
+    const structuredQuery: Record<string, any> = {
+      from: [{ collectionId }],
+      orderBy: [{ field: { fieldPath: '__name__' }, direction }],
+      limit: PAGE_SIZE,
+    };
+    if (lastDocName) {
+      structuredQuery.startAt = {
+        values: [{ referenceValue: lastDocName }],
+        before: false,
+      };
+    }
+
+    let rows: any = null;
+    let lastErr: unknown = null;
+    const retryDelays = [700, 1600, 3200];
+
+    for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ structuredQuery }),
+          signal,
+        });
+        if (res.status === 429) {
+          throw new FirestoreQuotaError(`REST runQuery ${collectionId} quota exceeded (429)`);
+        }
+        if (!res.ok) {
+          throw new Error(`REST runQuery ${collectionId} failed: ${res.status}`);
+        }
+        const json = await res.json();
+        if (Array.isArray(json)) {
+          const errRow = json.find((r) => r?.error);
+          if (errRow?.error) {
+            if (errRow.error.code === 429 || errRow.error.status === 'RESOURCE_EXHAUSTED') {
+              throw new FirestoreQuotaError(errRow.error.message || 'Firestore quota exceeded');
+            }
+            throw new Error(errRow.error.message || `REST runQuery ${collectionId} error`);
+          }
+        }
+        rows = json;
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (signal?.aborted) break;
+        if (isFirestoreQuotaError(err) && attempt < retryDelays.length) {
+          await sleepWithAbort(retryDelays[attempt], signal);
+          continue;
+        }
+        break;
+      }
+    }
+
+    if (lastErr !== null) {
+      const hitQuota = isFirestoreQuotaError(lastErr);
+      if (items.length > 0) {
+        // Preserve every real item already fetched instead of throwing them away!
+        options?.onProgress?.([...items], true);
+        return { items, partial: true, quotaExceeded: hitQuota };
+      }
+      throw lastErr;
+    }
+
+    if (!Array.isArray(rows)) break;
+
+    let pageDocCount = 0;
+    let newestDocName: string | null = null;
+    for (const row of rows) {
+      if (row?.document?.name && row?.document?.fields) {
+        pageDocCount++;
+        newestDocName = String(row.document.name);
+        const docId = newestDocName.split('/').pop() || '';
+        if (docId && !seenIds.has(docId)) {
+          seenIds.add(docId);
+          const decoded = decodeFirestoreFields(row.document.fields);
+          items.push({ ...(decoded as T), id: docId });
+        }
+      }
+    }
+
+    const done = pageDocCount < PAGE_SIZE || !newestDocName;
+    if (options?.onProgress && items.length > 0) {
+      options.onProgress([...items], done);
+    }
+
+    if (done) {
+      break;
+    }
+    lastDocName = newestDocName;
+  }
+
+  return { items, partial: false, quotaExceeded: false };
+}
+
+async function fetchMediaTypeCountViaRest(
+  mediaType: 'video' | 'photo' | 'infographic' | 'report',
+  signal?: AbortSignal
+): Promise<number | null> {
+  try {
+    const url = `${FIRESTORE_REST_BASE}:runAggregationQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredAggregationQuery: {
+          aggregations: [{ alias: 'count', count: {} }],
+          structuredQuery: {
+            from: [{ collectionId: 'publishedWorks' }],
+            where: {
+              fieldFilter: {
+                field: { fieldPath: 'mediaType' },
+                op: 'EQUAL',
+                value: { stringValue: mediaType },
+              },
+            },
+          },
+        },
+      }),
+      signal,
+    });
+    if (res.status === 429) throw new FirestoreQuotaError(`REST count ${mediaType} quota exceeded (429)`);
+    if (!res.ok) return null;
+    const rows = await res.json();
+    const rawCount = rows?.[0]?.result?.aggregateFields?.count?.integerValue;
+    const parsed = Number(rawCount);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  } catch (err) {
+    if (isFirestoreQuotaError(err)) throw err;
+    return null;
+  }
+}
+
+async function fetchPublishedWorksCountsViaRest(
+  signal?: AbortSignal
+): Promise<PublishedWorksCounts | null> {
+  const [totalRes, videoRes, photoRes, infoRes, reportRes] = await Promise.allSettled([
+    fetchCollectionCountViaRest('publishedWorks', signal),
+    fetchMediaTypeCountViaRest('video', signal),
+    fetchMediaTypeCountViaRest('photo', signal),
+    fetchMediaTypeCountViaRest('infographic', signal),
+    fetchMediaTypeCountViaRest('report', signal),
+  ]);
+
+  const anyQuota = [totalRes, videoRes, photoRes, infoRes, reportRes].some(
+    (r) => r.status === 'rejected' && isFirestoreQuotaError(r.reason)
+  );
+  if (anyQuota) {
+    throw new FirestoreQuotaError('REST count aggregation quota exceeded (429)');
+  }
+
+  const total = totalRes.status === 'fulfilled' ? totalRes.value : null;
+  const video = videoRes.status === 'fulfilled' && videoRes.value !== null ? videoRes.value : 0;
+  const photo = photoRes.status === 'fulfilled' && photoRes.value !== null ? photoRes.value : 0;
+  const infographic = infoRes.status === 'fulfilled' && infoRes.value !== null ? infoRes.value : 0;
+  const report = reportRes.status === 'fulfilled' && reportRes.value !== null ? reportRes.value : 0;
+
+  if (total === null && video + photo + infographic + report === 0) return null;
+  return {
+    total: total ?? video + photo + infographic + report,
+    video,
+    photo,
+    infographic,
+    report,
+  };
+}
+
+async function fetchWorksByMediaTypeLimit(
+  mediaType: 'video' | 'photo' | 'infographic' | 'report',
+  limit: number,
+  signal?: AbortSignal
+): Promise<PublishedWork[]> {
   const url = `${FIRESTORE_REST_BASE}:runQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
@@ -549,76 +1057,323 @@ async function fetchCollectionViaRest<T extends { id: string }>(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       structuredQuery: {
-        from: [{ collectionId }],
-        limit: 250,
+        from: [{ collectionId: 'publishedWorks' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'mediaType' },
+            op: 'EQUAL',
+            value: { stringValue: mediaType },
+          },
+        },
+        orderBy: [{ field: { fieldPath: '__name__' }, direction: 'DESCENDING' }],
+        limit,
       },
     }),
     signal,
   });
+  if (res.status === 429) {
+    throw new FirestoreQuotaError(`REST cover ${mediaType} quota exceeded (429)`);
+  }
   if (!res.ok) {
-    throw new Error(`REST runQuery ${collectionId} failed: ${res.status}`);
+    throw new Error(`REST cover ${mediaType} failed: ${res.status}`);
   }
   const rows = await res.json();
   if (!Array.isArray(rows)) return [];
-  const items: T[] = [];
+  const items: PublishedWork[] = [];
   for (const row of rows) {
+    if (row?.error) {
+      if (row.error.code === 429 || row.error.status === 'RESOURCE_EXHAUSTED') {
+        throw new FirestoreQuotaError(row.error.message || 'Firestore quota exceeded');
+      }
+      throw new Error(row.error.message || `REST cover ${mediaType} error`);
+    }
     if (row?.document?.name && row?.document?.fields) {
       const docId = String(row.document.name).split('/').pop() || '';
       const decoded = decodeFirestoreFields(row.document.fields);
-      items.push({ ...(decoded as T), id: docId });
+      items.push({ ...(decoded as PublishedWork), id: docId });
     }
   }
   return items;
 }
 
-// Ultra-fast direct Firestore REST v1 parallel hydration (bypasses Safari WebChannel/gRPC stalls completely),
-// with automatic fallback to Firestore SDK if REST is unavailable.
-export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
+async function fetchCoverPublishedWorksViaRest(
+  signal?: AbortSignal
+): Promise<{ items: PublishedWork[]; quotaExceeded: boolean }> {
+  const results = await Promise.allSettled([
+    fetchWorksByMediaTypeLimit('video', 80, signal),
+    fetchWorksByMediaTypeLimit('infographic', 30, signal),
+    fetchWorksByMediaTypeLimit('photo', 30, signal),
+    fetchWorksByMediaTypeLimit('report', 12, signal),
+  ]);
+
+  const seen = new Set<string>();
+  const merged: PublishedWork[] = [];
+  let quotaExceeded = false;
+  for (const r of results) {
+    if (r.status === 'fulfilled') {
+      for (const item of r.value) {
+        if (item.id && !seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+    } else if (isFirestoreQuotaError(r.reason)) {
+      quotaExceeded = true;
+    }
+  }
+  return { items: merged, quotaExceeded };
+}
+
+export interface FullArchiveFetchResult {
+  items: PublishedWork[];
+  complete: boolean;
+  quotaExceeded: boolean;
+  fromCache?: boolean;
+  remoteTotal?: number | null;
+}
+
+// On-demand full archive loader: triggered ONLY when user searches, switches to browse a full category,
+// or clicks "โหลดเพิ่มเติม" — cached permanently in IndexedDB per revision for zero repeat reads.
+export async function fetchFullPublishedWorksArchive(options?: {
+  forceRefresh?: boolean;
+  currentAppData?: Partial<AppData>;
+  onProgress?: (works: PublishedWork[], done: boolean) => void;
+}): Promise<FullArchiveFetchResult> {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timeoutId =
     controller && typeof window !== 'undefined'
-      ? window.setTimeout(() => controller.abort(), 5000)
+      ? window.setTimeout(() => controller.abort(), 45000)
       : null;
 
   try {
     const signal = controller?.signal;
+    let remoteRevision = '';
+    let counts: PublishedWorksCounts | null = null;
+    try {
+      const [verRes, cntRes] = await Promise.allSettled([
+        fetchDocViaRest<{ updatedAt?: string }>('settings/mockup_version', signal),
+        fetchPublishedWorksCountsViaRest(signal),
+      ]);
+      if (verRes.status === 'fulfilled') remoteRevision = verRes.value.data?.updatedAt || '';
+      if (cntRes.status === 'fulfilled') counts = cntRes.value;
+    } catch {
+      // Continue gracefully to cache or paced fetch
+    }
+
+    const idbRecord = await readPublicCacheFromIdb();
+    const meta = idbRecord?.meta || getCachedAppDataMeta();
+    const cachedWorks = idbRecord?.data?.publishedWorks || [];
+    const expectedTotal = counts?.total ?? null;
+
+    if (
+      !options?.forceRefresh &&
+      meta?.complete &&
+      remoteRevision &&
+      meta.revision === remoteRevision &&
+      cachedWorks.length > 0 &&
+      (expectedTotal === null || cachedWorks.length >= expectedTotal)
+    ) {
+      options?.onProgress?.(cachedWorks, true);
+      return {
+        items: cachedWorks,
+        complete: true,
+        quotaExceeded: false,
+        fromCache: true,
+        remoteTotal: expectedTotal,
+      };
+    }
+
+    const res = await fetchCollectionViaRest<PublishedWork>('publishedWorks', signal, {
+      pageSize: 300,
+      direction: 'DESCENDING',
+      paceMs: 140,
+      onProgress: options?.onProgress,
+    });
+
+    const isComplete =
+      !res.partial &&
+      !res.quotaExceeded &&
+      (expectedTotal === null || res.items.length >= expectedTotal);
+
+    if (res.items.length > 0 && !res.quotaExceeded) {
+      const baseData = options?.currentAppData || idbRecord?.data || {};
+      saveCachedAppDataSnapshot(
+        { ...baseData, publishedWorks: res.items },
+        isComplete ? remoteRevision || new Date().toISOString() : undefined,
+        {
+          complete: isComplete,
+          coverReady: true,
+          counts: counts ?? meta?.counts ?? null,
+        }
+      );
+    }
+
+    return {
+      items: res.items,
+      complete: isComplete,
+      quotaExceeded: res.quotaExceeded,
+      remoteTotal: expectedTotal,
+    };
+  } catch (err) {
+    if (isFirestoreQuotaError(err)) {
+      return { items: [], complete: false, quotaExceeded: true };
+    }
+    return { items: [], complete: false, quotaExceeded: false };
+  } finally {
+    if (timeoutId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timeoutId);
+    }
+  }
+}
+
+export interface PublicAppFetchResult {
+  data: Partial<AppData>;
+  quotaExceeded: boolean;
+  fromCacheRevision?: boolean;
+  revision?: string;
+  worksComplete?: boolean;
+  coverReady?: boolean;
+  remoteWorksCount?: number | null;
+  worksCounts?: PublishedWorksCounts | null;
+}
+
+// Fast Cover-First Firestore REST v1 hydration:
+// Homepage loads only ~140 cover cards across media types + exact server-side aggregation counts
+// (reducing initial reads by ~93% vs loading all 2,169+ records).
+// Full archive is fetched on demand via fetchFullPublishedWorksArchive() when users search or load more.
+export async function fetchLatestPublicAppDataWithStatus(options?: {
+  forceRefresh?: boolean;
+  onWorksProgress?: (works: PublishedWork[], done: boolean) => void;
+}): Promise<PublicAppFetchResult> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId =
+    controller && typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), 30000)
+      : null;
+
+  try {
+    const signal = controller?.signal;
+
+    // 1. Check 1-doc sentinel + lightweight category aggregation counts (~5 read units total)
+    let versionDoc: { exists: boolean; data?: { groupWorksSeeded?: boolean; updatedAt?: string } } | null = null;
+    let worksCounts: PublishedWorksCounts | null = null;
+    try {
+      const [verRes, cntRes] = await Promise.allSettled([
+        fetchDocViaRest<{ groupWorksSeeded?: boolean; updatedAt?: string }>(
+          'settings/mockup_version',
+          signal
+        ),
+        fetchPublishedWorksCountsViaRest(signal),
+      ]);
+      if (verRes.status === 'rejected' && isFirestoreQuotaError(verRes.reason)) {
+        return { data: {}, quotaExceeded: true };
+      }
+      if (verRes.status === 'fulfilled') {
+        versionDoc = verRes.value;
+      }
+      if (cntRes.status === 'fulfilled') {
+        worksCounts = cntRes.value;
+      }
+    } catch (err) {
+      if (isFirestoreQuotaError(err)) {
+        return { data: {}, quotaExceeded: true };
+      }
+    }
+
+    const remoteWorksCount = worksCounts?.total ?? null;
+    const remoteRevision = versionDoc?.data?.updatedAt || '';
+
+    if (!options?.forceRefresh && remoteRevision && typeof window !== 'undefined') {
+      const idbRecord = await readPublicCacheFromIdb();
+      const meta = idbRecord?.meta || getCachedAppDataMeta();
+      const cached =
+        idbRecord?.data && Object.keys(idbRecord.data).length > 0
+          ? idbRecord.data
+          : getCachedAppDataSnapshot();
+      const cachedCount = Array.isArray(cached?.publishedWorks) ? cached.publishedWorks.length : 0;
+      const fullMatches =
+        Boolean(meta?.complete) &&
+        meta?.revision === remoteRevision &&
+        !looksLikeDefaultSeedWorks(cached?.publishedWorks) &&
+        cachedCount > 0 &&
+        (remoteWorksCount === null ? cachedCount > 30 : cachedCount >= remoteWorksCount);
+      const coverMatches =
+        Boolean(meta?.coverReady) &&
+        meta?.revision === remoteRevision &&
+        !looksLikeDefaultSeedWorks(cached?.publishedWorks) &&
+        cachedCount > 0;
+
+      if (
+        (fullMatches || coverMatches) &&
+        cached &&
+        Array.isArray(cached.heroStories) &&
+        cached.heroStories.length > 0
+      ) {
+        return {
+          data: cached,
+          quotaExceeded: false,
+          fromCacheRevision: true,
+          revision: remoteRevision,
+          worksComplete: fullMatches,
+          coverReady: true,
+          remoteWorksCount,
+          worksCounts: worksCounts ?? meta?.counts ?? null,
+        };
+      }
+    }
+
+    // 2. Fetch small essential collections & settings + lightweight cover cards (~140 docs max)
     const [
-      versionRes,
       storiesRes,
       kbRes,
-      worksRes,
       clipsRes,
       timelineRes,
       groupWorksRes,
       musicRes,
       chatbotRes,
       tickerRes,
+      coverWorksRes,
     ] = await Promise.allSettled([
-      fetchDocViaRest<{ groupWorksSeeded?: boolean }>('settings/mockup_version', signal),
       fetchCollectionViaRest<HeroStory>('heroStories', signal),
       fetchCollectionViaRest<KnowledgeItem>('knowledgeBase', signal),
-      fetchCollectionViaRest<PublishedWork>('publishedWorks', signal),
       fetchCollectionViaRest<ViralClip>('viralClips', signal),
       fetchCollectionViaRest<IncidentMilestone>('incidentTimeline', signal),
       fetchCollectionViaRest<GroupWorkItem>('groupWorks', signal),
       fetchDocViaRest<MusicSettings>('settings/music', signal),
       fetchDocViaRest<ChatbotSettings>('settings/chatbot', signal),
       fetchDocViaRest<MarqueeTickerSettings>('settings/marqueeTicker', signal),
+      fetchCoverPublishedWorksViaRest(signal),
     ]);
+
+    const settledList = [
+      storiesRes,
+      kbRes,
+      clipsRes,
+      timelineRes,
+      groupWorksRes,
+      musicRes,
+      chatbotRes,
+      tickerRes,
+      coverWorksRes,
+    ];
+    const hitQuotaError =
+      settledList.some((res) => res.status === 'rejected' && isFirestoreQuotaError(res.reason)) ||
+      (coverWorksRes.status === 'fulfilled' && coverWorksRes.value.quotaExceeded);
 
     const anyCollectionFulfilled =
       storiesRes.status === 'fulfilled' ||
-      worksRes.status === 'fulfilled' ||
+      coverWorksRes.status === 'fulfilled' ||
       clipsRes.status === 'fulfilled';
 
     if (anyCollectionFulfilled) {
-      const versionDoc = versionRes.status === 'fulfilled' ? versionRes.value : null;
       const hasSeeded = Boolean(versionDoc?.exists);
       const hasSeededGroupWorks = Boolean(versionDoc?.exists && versionDoc.data?.groupWorksSeeded);
       const partial: Partial<AppData> = {};
+      let coverReady = false;
+      let worksComplete = false;
 
       if (storiesRes.status === 'fulfilled') {
-        const list = [...storiesRes.value];
+        const list = [...storiesRes.value.items];
         if (list.length > 0) {
           list.sort((a, b) => (a.order || 0) - (b.order || 0));
           partial.heroStories = list.slice(0, 10);
@@ -627,19 +1382,28 @@ export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
         }
       }
       if (kbRes.status === 'fulfilled') {
-        if (kbRes.value.length > 0 || hasSeeded) partial.knowledgeBase = kbRes.value;
+        if (kbRes.value.items.length > 0 || hasSeeded) partial.knowledgeBase = kbRes.value.items;
       }
-      if (worksRes.status === 'fulfilled') {
-        if (worksRes.value.length > 0 || hasSeeded) partial.publishedWorks = worksRes.value;
+      if (coverWorksRes.status === 'fulfilled') {
+        const w = coverWorksRes.value;
+        if (w.items.length > 0 || hasSeeded) {
+          partial.publishedWorks = w.items;
+          coverReady = w.items.length > 0 && !w.quotaExceeded;
+          worksComplete =
+            !w.quotaExceeded && remoteWorksCount !== null && w.items.length >= remoteWorksCount;
+          options?.onWorksProgress?.(w.items, true);
+        }
       }
       if (clipsRes.status === 'fulfilled') {
-        if (clipsRes.value.length > 0 || hasSeeded) partial.viralClips = clipsRes.value;
+        if (clipsRes.value.items.length > 0 || hasSeeded) partial.viralClips = clipsRes.value.items;
       }
       if (timelineRes.status === 'fulfilled') {
-        if (timelineRes.value.length > 0 || hasSeeded) partial.incidentTimeline = timelineRes.value;
+        if (timelineRes.value.items.length > 0 || hasSeeded) {
+          partial.incidentTimeline = timelineRes.value.items;
+        }
       }
       if (groupWorksRes.status === 'fulfilled') {
-        const list = [...groupWorksRes.value];
+        const list = [...groupWorksRes.value.items];
         if (list.length > 0) {
           list.sort((a, b) => (b.workDate || '').localeCompare(a.workDate || ''));
           partial.groupWorks = list;
@@ -661,18 +1425,35 @@ export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
       }
 
       if (Object.keys(partial).length > 0) {
-        return partial;
+        return {
+          data: partial,
+          quotaExceeded: hitQuotaError,
+          revision:
+            !hitQuotaError && (coverReady || worksComplete)
+              ? remoteRevision || new Date().toISOString()
+              : undefined,
+          worksComplete,
+          coverReady,
+          remoteWorksCount,
+          worksCounts,
+        };
       }
     }
-  } catch {
-    // Fall through to SDK query below
+
+    if (hitQuotaError) {
+      return { data: {}, quotaExceeded: true, worksComplete: false, remoteWorksCount, worksCounts };
+    }
+  } catch (err) {
+    if (isFirestoreQuotaError(err)) {
+      return { data: {}, quotaExceeded: true, worksComplete: false };
+    }
   } finally {
     if (timeoutId !== null && typeof window !== 'undefined') {
       window.clearTimeout(timeoutId);
     }
   }
 
-  // Fallback to Firestore SDK reads
+  // Fallback to Firestore SDK reads (only when REST itself failed for non-quota reasons)
   const [
     versionRes,
     storiesRes,
@@ -697,11 +1478,28 @@ export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
     getDoc(doc(db, 'settings', 'marqueeTicker')),
   ]);
 
+  const sdkQuotaExceeded = [
+    versionRes,
+    storiesRes,
+    kbRes,
+    worksRes,
+    clipsRes,
+    timelineRes,
+    groupWorksRes,
+    musicRes,
+    chatbotRes,
+    tickerRes,
+  ].some((res) => res.status === 'rejected' && isFirestoreQuotaError(res.reason));
+
   const versionSnap = versionRes.status === 'fulfilled' ? versionRes.value : null;
   const hasSeeded = Boolean(versionSnap && versionSnap.exists());
   const hasSeededGroupWorks = Boolean(
     versionSnap && versionSnap.exists() && versionSnap.data()?.groupWorksSeeded
   );
+  const sdkRevision =
+    versionSnap && versionSnap.exists()
+      ? (versionSnap.data()?.updatedAt as string | undefined)
+      : undefined;
 
   const partial: Partial<AppData> = {};
 
@@ -787,7 +1585,16 @@ export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
       : defaultMarqueeTicker;
   }
 
-  return partial;
+  return {
+    data: partial,
+    quotaExceeded: sdkQuotaExceeded,
+    revision: !sdkQuotaExceeded ? sdkRevision || new Date().toISOString() : undefined,
+  };
+}
+
+export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
+  const res = await fetchLatestPublicAppDataWithStatus();
+  return res.data;
 }
 
 // Sync and Subscribe to Entire App State in Firestore
@@ -1164,6 +1971,18 @@ export interface SaveItemOptions {
   contributorPasscodeVerified?: boolean;
 }
 
+async function bumpPublicDataRevision(extraFields?: Record<string, any>) {
+  if (!isAuthorizedAdminEmail(auth.currentUser?.email)) return;
+  await setDoc(
+    doc(db, 'settings', 'mockup_version'),
+    {
+      updatedAt: new Date().toISOString(),
+      ...(extraFields || {}),
+    },
+    { merge: true }
+  ).catch(() => null);
+}
+
 // Save single item directly to Firestore collection (fast & atomic)
 export async function saveSingleItemToFirestore<T extends { id: string }>(
   collectionName: AppCollectionName,
@@ -1187,12 +2006,10 @@ export async function saveSingleItemToFirestore<T extends { id: string }>(
   }
   try {
     await setDoc(doc(db, collectionName, item.id), stripUndefined(item));
-    if (collectionName === 'groupWorks' && isAdmin) {
-      await setDoc(
-        doc(db, 'settings', 'mockup_version'),
-        { groupWorksSeeded: true, updatedAt: new Date().toISOString() },
-        { merge: true }
-      ).catch(() => null);
+    if (isAdmin) {
+      await bumpPublicDataRevision(
+        collectionName === 'groupWorks' ? { groupWorksSeeded: true } : undefined
+      );
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `${collectionName}/${item.id}`);
@@ -1293,6 +2110,7 @@ export async function saveMusicSettings(settings: MusicSettings) {
       updatedAt: new Date().toISOString(),
     });
     await setDoc(doc(db, 'settings', 'music'), dataToSave);
+    await bumpPublicDataRevision();
     return dataToSave;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'settings/music');
@@ -1308,6 +2126,7 @@ export async function saveChatbotSettings(settings: ChatbotSettings) {
       updatedAt: new Date().toISOString(),
     });
     await setDoc(doc(db, 'settings', 'chatbot'), dataToSave);
+    await bumpPublicDataRevision();
     return dataToSave;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'settings/chatbot');
@@ -1323,6 +2142,7 @@ export async function saveMarqueeTickerSettings(settings: MarqueeTickerSettings)
       updatedAt: new Date().toISOString(),
     });
     await setDoc(doc(db, 'settings', 'marqueeTicker'), dataToSave);
+    await bumpPublicDataRevision();
     return dataToSave;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'settings/marqueeTicker');
@@ -1398,6 +2218,8 @@ export async function syncAllDataToFirestore(data: AppData) {
       if (!firstError) firstError = err;
     }
   }
+
+  await bumpPublicDataRevision();
 
   if (firstError) {
     throw firstError;
