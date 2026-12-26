@@ -1,14 +1,5 @@
 import React, { useState } from 'react';
-import {
-  X,
-  Share2,
-  Copy,
-  Check,
-  Send,
-  ExternalLink,
-  Sparkles,
-  Smartphone
-} from 'lucide-react';
+import { X, Share2, Copy, Check, Smartphone } from 'lucide-react';
 import { recordShareEvent } from '../utils/analytics';
 import { playDigitalSound } from '../utils/audioEffects';
 
@@ -36,7 +27,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   if (!isOpen || !item) return null;
 
-  // Determine final share URL (absolute)
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
   const shareUrl = item.linkUrl && item.linkUrl.startsWith('http')
     ? item.linkUrl
@@ -96,7 +86,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         });
         recordShareEvent(item.id, item.title, 'native', item.category, shareUrl);
         setLastAction('แชร์ผ่านระบบปฏิบัติการสำเร็จ');
-      } catch (err) {
+      } catch {
         // User cancelled share
       }
     }
@@ -106,151 +96,128 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 dialog-backdrop"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
     >
       <div
-        className="relative w-full max-w-md bg-gradient-to-b from-[#091b48] via-[#061438] to-[#040e29] border-2 border-cyan-400/50 rounded-2xl shadow-[0_0_50px_rgba(6,182,212,0.3)] p-5 sm:p-6 text-left space-y-4 animate-scaleUp overflow-hidden"
+        className="relative w-full max-w-md rounded-[12px] dialog-surface p-6 text-left space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Holographic Header Laser Accent */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_10px_rgba(6,182,212,0.8)]" />
-
-        {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-cyan-500/20 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
-              <Share2 className="w-4 h-4" />
-            </div>
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 pb-4 border-b border-[var(--border-default)]">
+          <div className="flex items-center gap-3">
+            <Share2 className="w-5 h-5 text-[var(--text-heading)] shrink-0" />
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-                <span>แชร์ข่าว / สื่อ สตง.</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-cyan-400/20 text-cyan-300">
-                  PUBLIC SHARE
-                </span>
+              <h3 className="text-[17px] font-medium text-[var(--text-heading)]">
+                แชร์ข่าว / สื่อ สตง.
               </h3>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[13px] text-[var(--text-secondary)]">
                 ร่วมสร้างการรับรู้และความโปร่งใสภาครัฐ
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={() => {
               playDigitalSound('switch');
               onClose();
             }}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
+            aria-label="ปิดหน้าต่าง"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* News Preview Card */}
-        <div className="p-3.5 rounded-xl bg-[#030b22]/90 border border-cyan-500/30 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold text-cyan-400 font-mono">
-              {item.category || 'ข่าว สตง.'}
-            </span>
-            {item.badge && (
-              <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
-                {item.badge}
-              </span>
-            )}
+        {/* Preview */}
+        <div className="p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[13px] text-[var(--text-secondary)]">
+            <span>{item.category || 'ข่าว สตง.'}</span>
+            {item.badge && <span>{item.badge}</span>}
           </div>
-          <h4 className="text-xs sm:text-sm font-bold text-white line-clamp-2 leading-snug">
+          <h4 className="text-[15px] leading-[24px] font-medium text-[var(--text-heading)] line-clamp-2">
             {item.title}
           </h4>
           {item.description && (
-            <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
+            <p className="text-[13px] leading-[20px] text-[var(--text-secondary)] line-clamp-2">
               {item.description}
             </p>
           )}
-          <div className="text-[10px] text-slate-400 font-mono truncate pt-1 border-t border-slate-800/80">
+          <div className="text-[13px] text-[var(--text-secondary)] truncate pt-2 border-t border-[var(--border-default)]">
             {shareUrl}
           </div>
         </div>
 
-        {/* Action Buttons Grid */}
-        <div className="space-y-2.5">
-          <span className="text-[11px] font-semibold text-slate-300 block">
+        {/* Actions */}
+        <div className="space-y-3">
+          <span className="text-[14px] font-medium text-[var(--text-heading)] block">
             เลือกช่องทางแชร์ข่าว:
           </span>
 
           <div className="grid grid-cols-3 gap-2.5">
-            {/* LINE */}
             <button
+              type="button"
               onClick={handleShareLine}
-              className="flex flex-col items-center justify-center p-3 rounded-xl bg-[#06c755]/15 hover:bg-[#06c755]/25 border border-[#06c755]/40 text-emerald-300 hover:text-emerald-200 transition-all hover:scale-[1.02] group"
+              className="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-[4px] bg-[var(--surface-alt)] border border-[var(--border-default)] hover:border-[var(--text-secondary)] transition-colors cursor-pointer min-h-[64px]"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#06c755] text-slate-950 font-bold flex items-center justify-center text-xs shadow-md mb-1.5 group-hover:scale-110 transition-transform">
-                LINE
-              </div>
-              <span className="text-[11px] font-semibold text-slate-200">แชร์ LINE</span>
+              <span className="text-[14px] font-medium text-[#06c755]">LINE</span>
+              <span className="text-[13px] text-[var(--text-secondary)]">แชร์ LINE</span>
             </button>
 
-            {/* Facebook */}
             <button
+              type="button"
               onClick={handleShareFacebook}
-              className="flex flex-col items-center justify-center p-3 rounded-xl bg-[#1877f2]/15 hover:bg-[#1877f2]/25 border border-[#1877f2]/40 text-blue-300 hover:text-blue-200 transition-all hover:scale-[1.02] group"
+              className="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-[4px] bg-[var(--surface-alt)] border border-[var(--border-default)] hover:border-[var(--text-secondary)] transition-colors cursor-pointer min-h-[64px]"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#1877f2] text-white font-bold flex items-center justify-center text-sm shadow-md mb-1.5 group-hover:scale-110 transition-transform">
-                f
-              </div>
-              <span className="text-[11px] font-semibold text-slate-200">Facebook</span>
+              <span className="text-[15px] font-medium text-[#1877f2]">f</span>
+              <span className="text-[13px] text-[var(--text-secondary)]">Facebook</span>
             </button>
 
-            {/* X (Twitter) */}
             <button
+              type="button"
               onClick={handleShareTwitter}
-              className="flex flex-col items-center justify-center p-3 rounded-xl bg-slate-800/60 hover:bg-slate-700/60 border border-slate-600/50 text-slate-200 hover:text-white transition-all hover:scale-[1.02] group"
+              className="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-[4px] bg-[var(--surface-alt)] border border-[var(--border-default)] hover:border-[var(--text-secondary)] transition-colors cursor-pointer min-h-[64px]"
             >
-              <div className="w-8 h-8 rounded-lg bg-black text-white font-bold flex items-center justify-center text-xs border border-white/20 shadow-md mb-1.5 group-hover:scale-110 transition-transform">
-                𝕏
-              </div>
-              <span className="text-[11px] font-semibold text-slate-200">X (Twitter)</span>
+              <span className="text-[15px] font-medium text-[var(--text-heading)]">𝕏</span>
+              <span className="text-[13px] text-[var(--text-secondary)]">X (Twitter)</span>
             </button>
           </div>
 
-          {/* Native Mobile Share if supported */}
           {canNativeShare && (
             <button
+              type="button"
               onClick={handleNativeShare}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-300 font-semibold text-xs transition-colors"
+              className="btn-secondary w-full"
             >
-              <Smartphone className="w-4 h-4 text-cyan-400" />
+              <Smartphone className="w-4 h-4" />
               <span>แชร์ผ่านแอปอื่นในอุปกรณ์ (มือถือ / แท็บเล็ต)</span>
             </button>
           )}
 
-          {/* Copy Link Direct Button */}
-          <div className="pt-2">
-            <button
-              onClick={handleCopyLink}
-              className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md ${
-                copied
-                  ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/30'
-                  : 'bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 shadow-cyan-500/20'
-              }`}
-            >
-              {copied ? (
-                <>
-                  <Check className="w-4 h-4 stroke-[3]" />
-                  <span>คัดลอกลิงก์สำเร็จแล้ว!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  <span>คัดลอกลิงก์ข่าว (Copy Link)</span>
-                </>
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="btn-primary w-full"
+          >
+            {copied ? (
+              <>
+                <Check className="w-4 h-4" />
+                <span>คัดลอกลิงก์สำเร็จแล้ว!</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4" />
+                <span>คัดลอกลิงก์ข่าว (Copy Link)</span>
+              </>
+            )}
+          </button>
         </div>
 
-        {/* Feedback Alert Toast */}
         {lastAction && (
-          <div className="flex items-center gap-2 p-2 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] animate-fadeIn">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)] pt-1">
+            <span className="w-2 h-2 rounded-full bg-[#12B76A] shrink-0" />
             <span>{lastAction}</span>
           </div>
         )}

@@ -1,18 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
-  Sparkles,
   Wand2,
-  Image as ImageIcon,
   Check,
-  RefreshCw,
   Camera,
   Cpu,
   Building2,
   BarChart3,
   CheckCircle2,
   AlertCircle,
-  ExternalLink
 } from 'lucide-react';
 import { playDigitalSound } from '../utils/audioEffects';
 
@@ -40,7 +36,6 @@ export const AICoverStudioModal: React.FC<AICoverStudioModalProps> = ({
   const [generationNote, setGenerationNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Curated High-Quality 16:9 SAI Thailand Covers for instant fallback/selection
   const curatedCovers = [
     {
       id: 'insp-1',
@@ -160,204 +155,152 @@ export const AICoverStudioModal: React.FC<AICoverStudioModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fadeIn overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 dialog-backdrop overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+    >
       <div
-        className="relative w-full max-w-3xl my-6 rounded-2xl bg-gradient-to-b from-[#081b47] via-[#051438] to-[#020b22] border border-cyan-400/50 shadow-[0_25px_70px_rgba(0,0,0,0.85),0_0_35px_rgba(6,182,212,0.25)] text-slate-100 overflow-hidden flex flex-col max-h-[92vh]"
+        className="relative w-full max-w-3xl my-6 rounded-[12px] dialog-surface overflow-hidden flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Gradient Accent */}
-        <div className="h-1.5 bg-gradient-to-r from-cyan-500 via-blue-400 to-amber-400 shrink-0" />
-
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-cyan-500/25 flex items-center justify-between shrink-0 bg-[#03091e]/60">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300">
-              <Wand2 className="w-5 h-5 text-cyan-400" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-widest font-mono">
+        <div className="px-6 py-4 border-b border-[var(--border-default)] flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <Wand2 className="w-5 h-5 text-[var(--text-heading)] shrink-0" />
+            <div className="min-w-0">
+              <span className="text-[13px] text-[var(--text-secondary)] block">
                 AI Cover Studio (High Quality 16:9)
               </span>
-              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
+              <h3 className="text-[17px] font-medium text-[var(--text-heading)] truncate">
                 ให้ AI ออกแบบภาพ COVER ข่าว Hero อัตโนมัติ
               </h3>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
             title="ปิด"
+            aria-label="ปิด"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 text-xs">
-          {/* Story Context Card */}
-          <div className="p-3.5 rounded-xl bg-[#02081c] border border-cyan-500/30 flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400 shrink-0">
-              <Sparkles className="w-4 h-4" />
+        <div className="p-6 overflow-y-auto space-y-5 flex-1">
+          {/* Context */}
+          <div className="p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-1">
+            <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+              <span>{category || 'ข่าวประชาสัมพันธ์ สตง.'}</span>
+              <span aria-hidden="true">·</span>
+              <span>อัตราส่วนภาพ: 16:9 Widescreen คมชัดสูง</span>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                  {category || 'ข่าวประชาสัมพันธ์ สตง.'}
-                </span>
-                <span className="text-[10px] text-slate-400">อัตราส่วนภาพ: 16:9 Widescreen คมชัดสูง</span>
-              </div>
-              <h4 className="font-bold text-white text-sm line-clamp-1">{storyTitle || 'ระบุชื่อหัวข้อข่าว'}</h4>
-              {subtitle && <p className="text-[11px] text-slate-300 line-clamp-1 mt-0.5">{subtitle}</p>}
-            </div>
+            <h4 className="font-medium text-[var(--text-heading)] text-[15px] line-clamp-1">
+              {storyTitle || 'ระบุชื่อหัวข้อข่าว'}
+            </h4>
+            {subtitle && (
+              <p className="text-[13px] text-[var(--text-secondary)] line-clamp-1">{subtitle}</p>
+            )}
           </div>
 
           {/* Style Selector */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-cyan-300">
+            <label className="block text-[14px] font-medium text-[var(--text-heading)]">
               1. เลือกสไตล์ภาพปกที่ต้องการ (Visual Theme)
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  playDigitalSound('select');
-                  setSelectedStyle('digital');
-                }}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                  selectedStyle === 'digital'
-                    ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-[0_0_15px_rgba(6,182,212,0.3)]'
-                    : 'bg-[#030a21] border-slate-750 text-slate-400 hover:border-slate-600'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 mb-1.5 text-cyan-300">
-                  <Cpu className="w-4 h-4" />
-                  <span className="font-bold">Digital Audit</span>
-                </div>
-                <span className="text-[10px] text-slate-300">โฮโลกราฟิก 3D แผนที่ไทย เครือข่ายงบประมาณ</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playDigitalSound('select');
-                  setSelectedStyle('inspection');
-                }}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                  selectedStyle === 'inspection'
-                    ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-[0_0_15px_rgba(6,182,212,0.3)]'
-                    : 'bg-[#030a21] border-slate-750 text-slate-400 hover:border-slate-600'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 mb-1.5 text-emerald-300">
-                  <Camera className="w-4 h-4" />
-                  <span className="font-bold">ลงพื้นที่ตรวจสอบ</span>
-                </div>
-                <span className="text-[10px] text-slate-300">วิศวกร สตง. หมวกนิรภัย ตรวจแบบแปลนจริง</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playDigitalSound('select');
-                  setSelectedStyle('official');
-                }}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                  selectedStyle === 'official'
-                    ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-[0_0_15px_rgba(6,182,212,0.3)]'
-                    : 'bg-[#030a21] border-slate-750 text-slate-400 hover:border-slate-600'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 mb-1.5 text-amber-300">
-                  <Building2 className="w-4 h-4" />
-                  <span className="font-bold">แถลงข่าวทางการ</span>
-                </div>
-                <span className="text-[10px] text-slate-300">ห้องแถลงข่าว สตง. ตราสัญลักษณ์ทองหลวง</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playDigitalSound('select');
-                  setSelectedStyle('infographic');
-                }}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                  selectedStyle === 'infographic'
-                    ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-[0_0_15px_rgba(6,182,212,0.3)]'
-                    : 'bg-[#030a21] border-slate-750 text-slate-400 hover:border-slate-600'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 mb-1.5 text-purple-300">
-                  <BarChart3 className="w-4 h-4" />
-                  <span className="font-bold">Infographic</span>
-                </div>
-                <span className="text-[10px] text-slate-300">กราฟิกสถิติดิจิทัล คอนทราสต์คมชัด ทันสมัย</span>
-              </button>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {[
+                { key: 'digital' as const, label: 'Digital Audit', desc: 'โฮโลกราฟิก 3D แผนที่ไทย เครือข่ายงบประมาณ', Icon: Cpu },
+                { key: 'inspection' as const, label: 'ลงพื้นที่ตรวจสอบ', desc: 'วิศวกร สตง. หมวกนิรภัย ตรวจแบบแปลนจริง', Icon: Camera },
+                { key: 'official' as const, label: 'แถลงข่าวทางการ', desc: 'ห้องแถลงข่าว สตง. ตราสัญลักษณ์ทองหลวง', Icon: Building2 },
+                { key: 'infographic' as const, label: 'Infographic', desc: 'กราฟิกสถิติดิจิทัล คอนทราสต์คมชัด ทันสมัย', Icon: BarChart3 },
+              ].map((st) => {
+                const IconComp = st.Icon;
+                const active = selectedStyle === st.key;
+                return (
+                  <button
+                    key={st.key}
+                    type="button"
+                    onClick={() => {
+                      playDigitalSound('select');
+                      setSelectedStyle(st.key);
+                    }}
+                    className={`p-3 rounded-[8px] border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
+                      active
+                        ? 'bg-[var(--surface-bg)] border-[var(--accent-blue)]'
+                        : 'bg-[var(--surface-alt)] border-[var(--border-default)] hover:border-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-[var(--text-heading)]">
+                      <IconComp className="w-4 h-4 shrink-0" />
+                      <span className="text-[14px] font-medium">{st.label}</span>
+                    </div>
+                    <span className="text-[13px] text-[var(--text-secondary)] leading-[18px]">
+                      {st.desc}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Prompt Field */}
+          {/* Prompt */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-300">
+            <label className="block text-[14px] font-medium text-[var(--text-heading)]">
               2. ข้อความอธิบายภาพ (Prompt ให้ AI ออกแบบ)
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="ระบุคำสั่งภาพ หรือใช้เนื้อหาข่าวอัตโนมัติ..."
-                className="flex-1 px-3 py-2 rounded-lg bg-[#02071a] border border-cyan-500/40 text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-300"
+                className="input-clean flex-1 !h-[40px] !text-[14px]"
               />
               <button
                 type="button"
                 onClick={handleGenerateCover}
                 disabled={isGenerating || !prompt}
-                className="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-cyan-500/30 transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="btn-primary !h-[40px] whitespace-nowrap disabled:opacity-50"
               >
-                <Wand2 className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
+                <Wand2 className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
                 <span>{isGenerating ? 'กำลังสร้างภาพ...' : 'สร้างภาพด้วย AI'}</span>
               </button>
             </div>
           </div>
 
-          {/* Error Notice */}
           {error && (
-            <div className="p-3 rounded-lg bg-rose-950/50 border border-rose-500/40 text-rose-200 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <div className="p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[#DC2626] text-[13px] flex items-center gap-2 text-[var(--text-body)]">
+              <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Generation Note */}
           {generationNote && (
-            <div className="p-2.5 rounded-lg bg-cyan-950/40 border border-cyan-500/40 text-cyan-200 text-[11px] flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <div className="p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] text-[13px] flex items-center gap-2 text-[var(--text-body)]">
+              <CheckCircle2 className="w-4 h-4 text-[#12B76A] shrink-0" />
               <span>{generationNote}</span>
             </div>
           )}
 
-          {/* Generated Result Preview (If just generated) */}
           {currentResultUrl && (
-            <div className="p-4 rounded-xl bg-[#02081a] border-2 border-cyan-400 shadow-[0_0_25px_rgba(6,182,212,0.3)] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-cyan-400" />
-                  <span>ผลลัพธ์ภาพ COVER ที่สร้างสำเร็จ (16:9)</span>
+            <div className="p-4 rounded-[8px] border border-[var(--accent-blue)] space-y-3">
+              <div className="flex items-center justify-between text-[14px]">
+                <span className="font-medium text-[var(--text-heading)]">
+                  ผลลัพธ์ภาพ COVER ที่สร้างสำเร็จ (16:9)
                 </span>
-                <span className="text-[10px] text-emerald-400 font-mono">Ready to Apply</span>
+                <span className="text-[13px] text-[#12B76A]">Ready to Apply</span>
               </div>
-              <div className="relative aspect-video rounded-lg overflow-hidden border border-cyan-500/50 group">
-                <img
-                  src={currentResultUrl}
-                  alt="Generated Cover"
-                  className="w-full h-full object-cover"
-                />
+              <div className="aspect-video rounded-[8px] overflow-hidden border border-[var(--border-default)] bg-[var(--surface-alt)]">
+                <img src={currentResultUrl} alt="Generated Cover" className="w-full h-full object-cover" />
               </div>
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={() => handleApplyImage(currentResultUrl)}
-                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/30 transition-all cursor-pointer"
+                  className="btn-primary"
                 >
                   <Check className="w-4 h-4" />
                   <span>นำภาพนี้ไปใช้เป็น COVER ทันที</span>
@@ -366,58 +309,51 @@ export const AICoverStudioModal: React.FC<AICoverStudioModalProps> = ({
             </div>
           )}
 
-          {/* Curated Pre-Generated 16:9 Gallery */}
-          <div className="space-y-2 pt-2 border-t border-slate-800">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-semibold text-slate-300">
+          {/* Curated Gallery */}
+          <div className="space-y-3 pt-4 border-t border-[var(--border-default)]">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label className="text-[14px] font-medium text-[var(--text-heading)]">
                 หรือเลือกจากภาพ COVER คุณภาพสูงระดับ 8K ที่เตรียมไว้สำหรับ สตง.
               </label>
-              <span className="text-[10px] text-cyan-400">คลิกที่ภาพเพื่อเลือกทันที</span>
+              <span className="text-[13px] text-[var(--text-secondary)]">คลิกที่ภาพเพื่อเลือกทันที</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {curatedCovers.map((cov) => (
-                <div
+                <button
                   key={cov.id}
+                  type="button"
                   onClick={() => handleApplyImage(cov.url)}
-                  className="group relative rounded-xl border border-slate-700/80 hover:border-cyan-400 bg-[#02071a] overflow-hidden cursor-pointer transition-all hover:scale-[1.01] hover:shadow-[0_0_20px_rgba(6,182,212,0.25)] flex flex-col"
+                  className="group text-left rounded-[8px] border border-[var(--border-default)] hover:border-[var(--accent-blue)] bg-[var(--surface-alt)] overflow-hidden cursor-pointer transition-colors"
                 >
-                  <div className="relative aspect-video overflow-hidden">
+                  <div className="aspect-video overflow-hidden">
                     <img
                       src={cov.url}
                       alt={cov.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                     />
-                    <div className="absolute top-2 left-2 px-2 py-0.5 rounded text-[9px] font-bold bg-black/70 backdrop-blur-sm text-cyan-300 border border-cyan-400/30 font-mono">
-                      {cov.styleName}
-                    </div>
                   </div>
-                  <div className="p-2.5 flex items-center justify-between gap-2">
+                  <div className="p-3 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <h5 className="font-semibold text-white text-xs truncate group-hover:text-cyan-300 transition-colors">
+                      <h5 className="font-medium text-[var(--text-heading)] text-[14px] truncate">
                         {cov.title}
                       </h5>
-                      <span className="text-[10px] text-slate-400">{cov.category}</span>
+                      <span className="text-[13px] text-[var(--text-secondary)]">
+                        {cov.category} · {cov.styleName}
+                      </span>
                     </div>
-                    <button
-                      type="button"
-                      className="px-2.5 py-1 rounded-md bg-cyan-500/20 group-hover:bg-cyan-400 text-cyan-300 group-hover:text-slate-950 font-bold text-[10px] shrink-0 transition-colors"
-                    >
+                    <span className="text-[13px] font-medium text-[var(--accent-blue)] shrink-0">
                       เลือก
-                    </button>
+                    </span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-800 bg-[#03091e]/80 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-xs transition-colors cursor-pointer"
-          >
+        <div className="px-6 py-4 border-t border-[var(--border-default)] flex justify-end">
+          <button type="button" onClick={onClose} className="btn-secondary">
             ปิดหน้าต่าง
           </button>
         </div>

@@ -5,10 +5,9 @@ import {
   AlertTriangle,
   Trash2,
   CheckCircle2,
-  Sparkles,
   Settings,
   RefreshCw,
-  ArrowRight
+  ArrowRight,
 } from 'lucide-react';
 import { playDigitalSound } from '../utils/audioEffects';
 
@@ -86,56 +85,29 @@ export const AdminChangeConfirmModal: React.FC<AdminChangeConfirmModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fadeIn overflow-y-auto"
+      className="fixed inset-0 z-[95] flex items-center justify-center p-4 dialog-backdrop overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
       <div
-        className={`relative w-full max-w-lg my-6 rounded-2xl bg-gradient-to-b from-[#081b47] via-[#051438] to-[#020b22] shadow-[0_25px_75px_rgba(0,0,0,0.9)] text-slate-100 overflow-hidden flex flex-col max-h-[90vh] border ${
-          isDelete
-            ? 'border-rose-500/60 ring-1 ring-rose-500/20'
-            : 'border-amber-400/55 ring-1 ring-amber-400/20'
-        }`}
+        className="relative w-full max-w-lg my-6 rounded-[12px] dialog-surface overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Accent Bar */}
-        <div
-          className={`h-1.5 shrink-0 ${
-            isDelete
-              ? 'bg-gradient-to-r from-rose-600 via-red-400 to-orange-500'
-              : 'bg-gradient-to-r from-amber-500 via-yellow-300 to-cyan-400'
-          }`}
-        />
-
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-white/10 bg-[#03091e]/75 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 border-b border-[var(--border-default)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`p-2.5 rounded-xl border shrink-0 ${
-                isDelete
-                  ? 'bg-rose-500/20 border-rose-400/50 text-rose-300'
-                  : isSettings
-                    ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300'
-                    : 'bg-amber-500/20 border-amber-400/50 text-amber-300'
-              }`}
-            >
-              {isDelete ? (
-                <Trash2 className="w-5 h-5" />
-              ) : isSettings ? (
-                <Settings className="w-5 h-5" />
-              ) : (
-                <ShieldCheck className="w-5 h-5" />
-              )}
-            </div>
+            {isDelete ? (
+              <Trash2 className="w-5 h-5 text-[#DC2626] shrink-0" />
+            ) : isSettings ? (
+              <Settings className="w-5 h-5 text-[var(--text-heading)] shrink-0" />
+            ) : (
+              <ShieldCheck className="w-5 h-5 text-[var(--text-heading)] shrink-0" />
+            )}
             <div className="min-w-0">
-              <span
-                className={`text-[10px] font-bold uppercase tracking-widest font-mono block truncate ${
-                  isDelete ? 'text-rose-300' : 'text-amber-300'
-                }`}
-              >
+              <span className="text-[13px] text-[var(--text-secondary)] block truncate">
                 {action.sectionName} · Pre-Publish Verification
               </span>
-              <h3 className="text-sm sm:text-base font-bold text-white truncate">
+              <h3 className="text-[16px] font-medium text-[var(--text-heading)] truncate">
                 {action.actionTitle}
               </h3>
             </div>
@@ -148,35 +120,29 @@ export const AdminChangeConfirmModal: React.FC<AdminChangeConfirmModalProps> = (
               playDigitalSound('blip');
               onCancel();
             }}
-            className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer disabled:opacity-40"
             title="ยกเลิก"
+            aria-label="ยกเลิก"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
-          {/* Warning / Confirmation Banner */}
-          <div
-            className={`p-3.5 rounded-xl border flex items-start gap-3 text-xs ${
-              isDelete
-                ? 'bg-rose-950/50 border-rose-500/45 text-rose-100'
-                : 'bg-amber-500/10 border-amber-400/35 text-slate-200'
-            }`}
-          >
+        <div className="p-6 overflow-y-auto space-y-4 flex-1">
+          <div className="p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] flex items-start gap-3 text-[14px]">
             {isDelete ? (
-              <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5" />
             ) : (
-              <Sparkles className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+              <ShieldCheck className="w-5 h-5 text-[var(--accent-blue)] shrink-0 mt-0.5" />
             )}
             <div className="space-y-1">
-              <p className={`font-bold ${isDelete ? 'text-rose-300' : 'text-amber-300'}`}>
+              <p className={`font-medium ${isDelete ? 'text-[#DC2626]' : 'text-[var(--text-heading)]'}`}>
                 {isDelete
                   ? 'คำเตือน: กรุณายืนยันก่อนลบข้อมูลออกจากระบบ'
                   : 'กรุณาตรวจสอบรายละเอียดก่อนเผยแพร่การเปลี่ยนแปลง'}
               </p>
-              <p className="text-[11px] text-slate-300 leading-relaxed">
+              <p className="text-[13px] text-[var(--text-secondary)] leading-[20px]">
                 {action.description ||
                   (isDelete
                     ? 'เมื่อยืนยันแล้ว รายการนี้จะถูกลบออกจากฐานข้อมูล Firestore และหน้าเว็บไซต์สาธารณะทันทีโดยไม่กลับมาอีก'
@@ -185,14 +151,14 @@ export const AdminChangeConfirmModal: React.FC<AdminChangeConfirmModalProps> = (
             </div>
           </div>
 
-          {/* Item Preview Card */}
-          <div className="p-3.5 rounded-xl bg-[#03091e]/90 border border-slate-700/80 space-y-3">
+          {/* Preview Card */}
+          <div className="p-4 rounded-[8px] border border-[var(--border-default)] space-y-3">
             <div className="flex items-start gap-3">
               {action.imageUrl && (
                 <img
                   src={action.imageUrl}
                   alt={action.itemTitle}
-                  className="w-20 h-16 object-cover rounded-lg border border-cyan-500/30 shrink-0 bg-slate-900"
+                  className="w-20 h-16 object-cover rounded-[4px] border border-[var(--border-default)] shrink-0 bg-[var(--surface-alt)]"
                   onError={(e) => {
                     const target = e.target as HTMLImageElement;
                     target.style.display = 'none';
@@ -200,28 +166,24 @@ export const AdminChangeConfirmModal: React.FC<AdminChangeConfirmModalProps> = (
                 />
               )}
               <div className="min-w-0 flex-1">
-                <span className="text-[10px] text-slate-400 font-mono block mb-0.5">
+                <span className="text-[13px] text-[var(--text-secondary)] block mb-0.5">
                   รายการที่ดำเนินการ:
                 </span>
-                <h4 className="text-sm font-bold text-white leading-snug break-words">
+                <h4 className="text-[15px] font-medium text-[var(--text-heading)] leading-[24px] break-words">
                   {action.itemTitle}
                 </h4>
               </div>
             </div>
 
             {action.summaryFields && action.summaryFields.length > 0 && (
-              <div className="pt-2.5 border-t border-slate-800 space-y-1.5">
+              <div className="pt-3 border-t border-[var(--border-default)] space-y-1.5">
                 {action.summaryFields.map((field, idx) => (
                   <div
                     key={`${field.label}-${idx}`}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[13px]"
                   >
-                    <span className="text-slate-400 shrink-0">{field.label}:</span>
-                    <span
-                      className={`text-slate-100 sm:text-right break-all line-clamp-2 ${
-                        field.mono ? 'font-mono text-[11px] text-cyan-300' : 'font-medium'
-                      }`}
-                    >
+                    <span className="text-[var(--text-secondary)] shrink-0">{field.label}:</span>
+                    <span className="text-[var(--text-heading)] sm:text-right break-all line-clamp-2 font-medium">
                       {field.value || '-'}
                     </span>
                   </div>
@@ -230,20 +192,19 @@ export const AdminChangeConfirmModal: React.FC<AdminChangeConfirmModalProps> = (
             )}
           </div>
 
-          {/* Inline Error Alert */}
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs flex items-start gap-2 animate-fadeIn">
-              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-[8px] border border-[#DC2626] bg-[var(--surface-alt)] text-[13px] flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold text-rose-300">เกิดข้อผิดพลาดในการบันทึกข้อมูล</p>
-                <p className="mt-0.5 leading-relaxed">{errorMsg}</p>
+                <p className="font-medium text-[#DC2626]">เกิดข้อผิดพลาดในการบันทึกข้อมูล</p>
+                <p className="mt-0.5 text-[var(--text-body)] leading-[20px]">{errorMsg}</p>
               </div>
             </div>
           )}
         </div>
 
-        {/* Footer Actions */}
-        <div className="p-4 sm:p-5 border-t border-white/10 bg-[#03091e]/90 flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 shrink-0">
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-[var(--border-default)] flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             disabled={isSubmitting}
@@ -251,7 +212,7 @@ export const AdminChangeConfirmModal: React.FC<AdminChangeConfirmModalProps> = (
               playDigitalSound('blip');
               onCancel();
             }}
-            className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-700 hover:bg-white/5 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-40"
+            className="btn-secondary w-full sm:w-auto disabled:opacity-40"
           >
             ยกเลิก / กลับไปแก้ไข
           </button>
@@ -260,10 +221,10 @@ export const AdminChangeConfirmModal: React.FC<AdminChangeConfirmModalProps> = (
             type="button"
             disabled={isSubmitting}
             onClick={handleConfirm}
-            className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 ${
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 h-[44px] md:h-[40px] px-5 rounded-[4px] text-[14px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
               isDelete
-                ? 'bg-gradient-to-r from-rose-600 to-red-500 hover:from-rose-500 hover:to-red-400 text-white shadow-rose-500/30'
-                : 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:from-amber-300 hover:to-yellow-200 text-slate-950 shadow-amber-500/30'
+                ? 'bg-[#DC2626] hover:bg-[#B91C1C] text-white'
+                : 'bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white'
             }`}
           >
             {isSubmitting ? (
@@ -280,7 +241,7 @@ export const AdminChangeConfirmModal: React.FC<AdminChangeConfirmModalProps> = (
               <>
                 <CheckCircle2 className="w-4 h-4" />
                 <span>{action.confirmLabel || defaultConfirmText}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>

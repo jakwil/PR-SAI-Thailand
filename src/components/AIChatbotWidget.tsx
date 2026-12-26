@@ -1,17 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  MessageSquare,
-  X,
   Send,
   Volume2,
   VolumeX,
-  Sparkles,
   Bot,
-  User,
   Loader2,
   Minimize2,
   RotateCcw,
-  ExternalLink
 } from 'lucide-react';
 import { ChatMessage, AppData } from '../types';
 
@@ -58,7 +53,6 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
     'ช่องทางแจ้งเบาะแสเงินแผ่นดิน',
   ];
 
-  // Auto scroll to bottom
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -69,7 +63,6 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
     }
   }, [messages, isOpen]);
 
-  // Handle external prompt passed from other sections
   useEffect(() => {
     if (externalPrompt) {
       if (!isOpen) onToggle();
@@ -78,7 +71,6 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
     }
   }, [externalPrompt]);
 
-  // Stop audio on unmount
   useEffect(() => {
     return () => {
       if (audioRef.current) {
@@ -148,9 +140,7 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
     }
   };
 
-  // Play realistic Thai speech (Gemini TTS with Web Speech API fallback)
   const handlePlayVoice = async (msgId: string, text: string) => {
-    // If already playing this message, stop
     if (speakingMessageId === msgId) {
       if (audioRef.current) audioRef.current.pause();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -160,7 +150,6 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
       return;
     }
 
-    // Stop existing audio
     if (audioRef.current) audioRef.current.pause();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -169,7 +158,6 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
     setSpeakingMessageId(msgId);
 
     try {
-      // 1. Try Gemini TTS backend
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -188,7 +176,6 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
           return;
         }
       }
-      // If TTS endpoint fails, use Web Speech API fallback
       fallbackWebSpeech(text, msgId);
     } catch {
       fallbackWebSpeech(text, msgId);
@@ -207,7 +194,6 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
     utterance.rate = 1.0;
     utterance.pitch = 1.05;
 
-    // Pick a natural Thai voice if available
     const voices = window.speechSynthesis.getVoices();
     const thaiVoice = voices.find((v) => v.lang.includes('th') || v.lang.includes('TH'));
     if (thaiVoice) {
@@ -222,60 +208,46 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
 
   return (
     <>
-      {/* Floating Circular Trigger - Fixed at Bottom-Right with rhythmic pulse glow, compact on smartphone */}
+      {/* Quiet Neutral Floating Button without glow */}
       {!isOpen && (
-        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[70] flex items-center gap-2 select-none pointer-events-auto">
-          {/* Subtle Label Chip on Desktop / Tablet for Maximum Clarity */}
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#040e28]/95 border border-cyan-400/50 shadow-lg shadow-cyan-500/20 text-cyan-300 text-xs font-medium backdrop-blur-md animate-fadeIn">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-400 animate-spin" style={{ animationDuration: '4s' }} />
-            <span>AI สตง. พร้อมตอบ</span>
-          </div>
-
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[70] select-none">
           <button
+            type="button"
             onClick={onToggle}
-            className="relative w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-gradient-to-tr from-cyan-400 via-sky-400 to-blue-600 text-slate-950 flex items-center justify-center animate-chatbot-pulse hover:scale-105 active:scale-95 transition-all group focus:outline-none focus:ring-2 focus:ring-cyan-300 shrink-0 shadow-lg"
+            className="w-11 h-11 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-default)] text-[var(--ink-heading)] hover:border-[var(--ink-secondary)] flex items-center justify-center transition-colors cursor-pointer"
             title="คุยกับผู้ช่วย AI ประชาสัมพันธ์องค์กร (พร้อมตอบทุกคำถาม 24 ชม.)"
             aria-label="เปิดแชทผู้ช่วย AI ประชาสัมพันธ์ สตง."
           >
-            {/* Rhythmic Pulsing Glow Ring */}
-            <span className="absolute -inset-1 rounded-full bg-cyan-400/35 animate-pulse pointer-events-none" />
-            <span
-              className="absolute -inset-2 rounded-full bg-cyan-400/20 animate-ping opacity-40 pointer-events-none"
-              style={{ animationDuration: '3s' }}
-            />
-            
-            {/* Live Online Dot */}
-            <span className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 rounded-full bg-emerald-400 border-2 border-slate-950 shadow-sm shadow-emerald-400/80 z-10 animate-pulse" />
-
-            {/* AI Bot Icon - Compact w-5 h-5 on Smartphone, w-7 h-7 on Desktop */}
-            <div className="relative z-10 flex items-center justify-center">
-              <Bot className="w-5 h-5 sm:w-7 sm:h-7 text-slate-950 transition-transform group-hover:scale-110" />
-            </div>
+            <Bot className="w-5 h-5 stroke-[1.5]" />
           </button>
         </div>
       )}
 
-      {/* Floating Chat Window - Anchored firmly at Bottom-Right, comfortably sized on Smartphone (+20%) */}
+      {/* Clean Solid Opaque Chat Panel */}
       {isOpen && (
-        <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-[60] w-[70vw] min-w-[260px] max-w-[315px] sm:w-96 sm:max-w-[400px] h-[375px] sm:h-[520px] max-h-[70vh] sm:max-h-[82vh] bg-[#061438]/98 backdrop-blur-2xl border-2 border-cyan-400/50 rounded-xl sm:rounded-2xl shadow-[0_16px_50px_rgba(0,0,0,0.85),0_0_35px_rgba(6,182,212,0.35)] flex flex-col overflow-hidden animate-fadeIn">
-          {/* Chat Header */}
-          <div className="flex items-center justify-between px-3 py-2.5 sm:px-4 sm:py-3 bg-[#040e28] border-b border-cyan-500/30">
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-cyan-400 via-sky-400 to-blue-600 flex items-center justify-center text-slate-950 shadow-md shrink-0">
-                <Bot className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-                <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400 border-2 border-[#040e28]" />
+        <div
+          role="dialog"
+          aria-label="AI ประชาสัมพันธ์ PR - SAI Thailand"
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[70] w-[calc(100vw-32px)] max-w-[380px] h-[480px] max-h-[75vh] dialog-surface flex flex-col overflow-hidden animate-fadeIn"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-default)] bg-[var(--surface-bg)] shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[var(--surface-alt)] border border-[var(--border-default)] flex items-center justify-center text-[var(--ink-heading)] shrink-0">
+                <Bot className="w-4 h-4 stroke-[1.5]" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 truncate">
-                  <span className="truncate">AI ประชาสัมพันธ์</span>
-                  <span className="text-[8.5px] sm:text-[9px] px-1 sm:px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-mono shrink-0">LIVE</span>
+                <h3 className="text-[14px] font-medium text-[var(--ink-heading)] truncate flex items-center gap-2">
+                  <span>AI ประชาสัมพันธ์</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#15803D] dark:bg-[#4ADE80] shrink-0" aria-hidden="true" />
                 </h3>
-                <p className="text-[9.5px] sm:text-[10px] text-cyan-400/80 truncate">PR - SAI Thailand</p>
+                <p className="text-[13px] text-[var(--ink-secondary)] truncate">PR - SAI Thailand</p>
               </div>
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
               <button
+                type="button"
                 onClick={() =>
                   setMessages([
                     {
@@ -286,36 +258,40 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
                     },
                   ])
                 }
-                className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-800"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
                 title="ล้างการสนทนา"
+                aria-label="ล้างการสนทนา"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-4 h-4 stroke-[1.5]" />
               </button>
               <button
+                type="button"
                 onClick={onToggle}
-                className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-800"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
                 title="ย่อหน้าต่าง"
+                aria-label="ย่อหน้าต่าง"
               >
-                <Minimize2 className="w-3.5 h-3.5" />
+                <Minimize2 className="w-4 h-4 stroke-[1.5]" />
               </button>
             </div>
           </div>
 
-          {/* Quick Prompts Bar */}
-          <div className="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-slate-900/60 border-b border-slate-800/80 overflow-x-auto flex items-center gap-1 sm:gap-1.5 no-scrollbar scrollbar-none">
+          {/* Quick Prompts */}
+          <div className="px-4 py-2 border-b border-[var(--border-default)] bg-[var(--surface-alt)] overflow-x-auto flex items-center gap-3 no-scrollbar shrink-0">
             {quickPrompts.map((q, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => handleSendMessage(q)}
-                className="px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 border border-slate-700/60 text-[9.5px] sm:text-[10px] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="text-[13px] text-[var(--ink-body)] hover:text-[var(--ink-heading)] underline-offset-4 hover:underline whitespace-nowrap shrink-0 transition-colors cursor-pointer py-1"
               >
                 {q}
               </button>
             ))}
           </div>
 
-          {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5 sm:space-y-3 text-left">
+          {/* Messages */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[var(--surface-bg)] text-left">
             {messages.map((msg) => {
               const isAssistant = msg.role === 'assistant';
               const isSpeaking = speakingMessageId === msg.id;
@@ -326,35 +302,35 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
                   className={`flex flex-col ${isAssistant ? 'items-start' : 'items-end'}`}
                 >
                   <div
-                    className={`max-w-[88%] sm:max-w-[85%] rounded-xl sm:rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 text-[11px] sm:text-xs leading-relaxed ${
+                    className={`max-w-[88%] rounded-[8px] px-3.5 py-2.5 text-[14px] leading-[1.65] ${
                       isAssistant
-                        ? 'bg-slate-900/90 text-slate-200 border border-slate-800 rounded-tl-sm'
-                        : 'bg-amber-500 text-slate-950 font-medium rounded-tr-sm shadow-md shadow-amber-500/10'
+                        ? 'bg-[var(--surface-alt)] text-[var(--ink-body)]'
+                        : 'bg-[var(--accent-blue)] text-white'
                     }`}
                   >
                     <p className="whitespace-pre-wrap">{msg.text}</p>
                   </div>
 
-                  {/* Message Meta & Audio Speaker */}
-                  <div className="flex items-center gap-1.5 sm:gap-2 mt-0.5 sm:mt-1 px-1 text-[9px] sm:text-[10px] text-slate-400">
+                  <div className="flex items-center gap-3 mt-1 px-0.5 text-[13px] text-[var(--ink-secondary)]">
                     <span>{msg.timestamp}</span>
                     {isAssistant && (
                       <button
+                        type="button"
                         onClick={() => handlePlayVoice(msg.id, msg.text)}
-                        className={`flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-800 transition-colors ${
-                          isSpeaking ? 'text-amber-400 font-semibold' : 'text-slate-400'
+                        className={`inline-flex items-center gap-1 hover:text-[var(--ink-heading)] transition-colors cursor-pointer ${
+                          isSpeaking ? 'text-[var(--accent-blue)] font-medium' : ''
                         }`}
                         title={isSpeaking ? 'หยุดเสียง' : 'ฟังเสียงบรรยายไทยสมจริง'}
                       >
                         {isSpeaking ? (
                           <>
-                            <VolumeX className="w-3 h-3 text-amber-400" />
-                            <span className="text-[8.5px] sm:text-[9px]">กำลังพูด...</span>
+                            <VolumeX className="w-3.5 h-3.5 stroke-[1.5]" />
+                            <span>กำลังพูด...</span>
                           </>
                         ) : (
                           <>
-                            <Volume2 className="w-3 h-3" />
-                            <span className="text-[8.5px] sm:text-[9px]">ฟังเสียง</span>
+                            <Volume2 className="w-3.5 h-3.5 stroke-[1.5]" />
+                            <span>ฟังเสียง</span>
                           </>
                         )}
                       </button>
@@ -365,36 +341,37 @@ export const AIChatbotWidget: React.FC<AIChatbotWidgetProps> = ({
             })}
 
             {isLoading && (
-              <div className="flex items-center gap-1.5 sm:gap-2 text-[10.5px] sm:text-xs text-slate-400 bg-slate-900/60 p-2 sm:p-2.5 rounded-xl border border-slate-800 w-fit">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+              <div className="flex items-center gap-2 text-[13px] text-[var(--ink-secondary)]">
+                <Loader2 className="w-4 h-4 stroke-[1.5] animate-spin" />
                 <span>กำลังค้นหาข้อมูล...</span>
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input Box */}
+          {/* Input */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSendMessage(inputText);
             }}
-            className="p-2.5 sm:p-3 bg-[#0a0d18] border-t border-slate-800 flex items-center gap-1.5 sm:gap-2"
+            className="p-3 bg-[var(--surface-bg)] border-t border-[var(--border-default)] flex items-center gap-2 shrink-0"
           >
             <input
               type="text"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               placeholder="พิมพ์คำถามถึง PR สตง...."
-              className="flex-1 px-3 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl bg-slate-900 border border-slate-700/80 text-[11px] sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+              className="input-clean flex-1"
             />
             <button
               type="submit"
               disabled={!inputText.trim() || isLoading}
-              className="p-2 rounded-lg sm:rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 transition-all shrink-0 cursor-pointer"
+              className="btn-primary !px-3 shrink-0"
               title="ส่งข้อความ"
+              aria-label="ส่งข้อความ"
             >
-              <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Send className="w-4 h-4 stroke-[1.5]" />
             </button>
           </form>
         </div>

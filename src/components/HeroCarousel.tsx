@@ -1,16 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Calendar, Radio, Share2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Share2 } from 'lucide-react';
 import { HeroStory } from '../types';
 import { ShareModal } from './ShareModal';
 import { playDigitalSound } from '../utils/audioEffects';
-import { useSiteTheme } from '../contexts/ThemeContext';
 
 interface HeroCarouselProps {
   stories: HeroStory[];
 }
 
+function isInfographicStory(story: HeroStory): boolean {
+  const category = story.category || '';
+  const badge = story.badge || '';
+  const title = story.title || '';
+  return /อินโฟกราฟิก|infographic/i.test(`${category} ${badge} ${title}`);
+}
+
 export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
-  const { isClean } = useSiteTheme();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isInViewport, setIsInViewport] = useState(true);
@@ -20,9 +25,8 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
   const touchStartXRef = useRef<number | null>(null);
   const touchEndXRef = useRef<number | null>(null);
 
-  // Auto-play interval duration in ms (10 วินาทีตามที่ผู้ใช้กำหนด)
   const INTERVAL_MS = 10000;
-  const validStories = stories.slice(0, 10); // Maximum 10 stories as specified
+  const validStories = stories.slice(0, 10);
 
   useEffect(() => {
     const el = heroContainerRef.current;
@@ -88,98 +92,83 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
   return (
     <div
       ref={heroContainerRef}
-      className="relative w-full select-none"
+      className="relative w-full select-none bg-[#171A20]"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Outer Container */}
-      <div
-        className={`relative rounded-none overflow-hidden border-y-2 border-x-0 transition-colors ${
-          isClean
-            ? 'bg-gradient-to-b from-white via-[#fcf8ee] to-[#f7efdb] border-[#d4af37]/65 shadow-[0_10px_34px_rgba(161,118,22,0.10)]'
-            : 'bg-gradient-to-b from-[#0a1e4d]/98 via-[#061539]/98 to-[#030d26] border-amber-400/40 shadow-[0_12px_40px_rgba(0,0,0,0.7),0_0_30px_rgba(245,158,11,0.2)]'
-        }`}
-      >
-        {/* Top Accent Line */}
-        <div
-          className={`absolute top-0 left-0 right-0 h-[2.5px] z-20 ${
-            isClean
-              ? 'bg-gradient-to-r from-[#a67c00] via-[#f1d57e] to-[#a67c00]'
-              : 'bg-gradient-to-r from-transparent via-amber-400 to-transparent'
-          }`}
-        />
+      {/* Full-width edge-to-edge frame: ~70vh mobile, ~80vh desktop */}
+      <div className="relative w-full h-[70vh] md:h-[80vh] min-h-[420px] max-h-[820px] overflow-hidden">
+        {validStories.map((story, idx) => {
+          const isActive = idx === currentIndex;
+          const isInfographic = isInfographicStory(story);
 
-        {/* Main Carousel Display: Full-width 16:9 Image with Clean Text Area Below */}
-        <div className="flex flex-col w-full">
-          {/* Full-width 16:9 Image Stage */}
-          <div className="relative w-full aspect-video overflow-hidden group">
-            {/* Dissolve Cross-Fade Layers for All Stories */}
-            {validStories.map((story, idx) => {
-              const isActive = idx === currentIndex;
-              return (
-                <div
-                  key={`hero-slide-${story.id}`}
-                  className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-                    isActive
-                      ? 'opacity-100 z-10 pointer-events-auto'
-                      : 'opacity-0 z-0 pointer-events-none'
+          return (
+            <div
+              key={`hero-slide-${story.id}`}
+              aria-hidden={!isActive}
+              className={`absolute inset-0 transition-opacity duration-300 ease-in-out ${
+                isActive
+                  ? 'opacity-100 z-10 pointer-events-auto'
+                  : 'opacity-0 z-0 pointer-events-none'
+              }`}
+            >
+              <a
+                href={story.linkUrl}
+                target={story.linkUrl.startsWith('http') ? '_blank' : undefined}
+                rel="noopener noreferrer"
+                tabIndex={isActive ? 0 : -1}
+                className={`block w-full h-full cursor-pointer relative overflow-hidden ${
+                  isInfographic ? 'bg-[var(--surface-alt)]' : 'bg-[#171A20]'
+                }`}
+                title={`คลิกรูปภาพเพื่ออ่านรายละเอียด: ${story.title}`}
+              >
+                <img
+                  src={story.imageUrl}
+                  alt={story.title}
+                  referrerPolicy="no-referrer"
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority={isActive ? 'high' : 'auto'}
+                  className={`w-full h-full ${
+                    isInfographic ? 'object-contain object-center p-2 sm:p-4' : 'object-cover object-center'
                   }`}
-                >
-                  <a
-                    href={story.linkUrl}
-                    target={story.linkUrl.startsWith('http') ? '_blank' : undefined}
-                    rel="noopener noreferrer"
-                    className="block w-full h-full cursor-pointer relative overflow-hidden"
-                    title={`คลิกรูปภาพเพื่ออ่านรายละเอียด: ${story.title}`}
-                  >
-                    <img
-                      src={story.imageUrl}
-                      alt={story.title}
-                      referrerPolicy="no-referrer"
-                      loading="eager"
-                      decoding="async"
-                      fetchPriority={isActive ? 'high' : 'auto'}
-                      className={`w-full h-full object-cover object-center transform-gpu ${
-                        isActive ? 'animate-hero-zoom-5pct' : 'scale-100'
-                      }`}
-                      style={{
-                        animationPlayState: isPaused || !isInViewport ? 'paused' : 'running',
-                      }}
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.onerror = null;
-                        target.src = '/assets/images/sai_digital_network_1791693065277.jpg';
-                      }}
-                    />
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    target.onerror = null;
+                    target.src = '/assets/images/sai_digital_network_1791693065277.jpg';
+                  }}
+                />
 
-                    {/* Minimal Bottom Edge Scrim for Clean Visual Depth */}
-                    <div
-                      className={`absolute inset-x-0 bottom-0 h-20 pointer-events-none ${
-                        isClean
-                          ? 'bg-gradient-to-t from-slate-900/20 to-transparent'
-                          : 'bg-gradient-to-t from-[#030d26]/65 to-transparent'
-                      }`}
-                    />
-                  </a>
-                </div>
-              );
-            })}
+                {/* Subtle bottom-only dark gradient so faces remain uncovered */}
+                <div
+                  className="absolute inset-x-0 bottom-0 h-[44%] sm:h-[40%] pointer-events-none"
+                  style={{
+                    background:
+                      'linear-gradient(to top, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.36) 55%, rgba(0, 0, 0, 0) 100%)',
+                  }}
+                />
+              </a>
+            </div>
+          );
+        })}
 
-            {/* Left / Right Navigation Buttons */}
+        {/* Quiet Prev / Next circular icon buttons */}
+        {validStories.length > 1 && (
+          <>
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 handlePrev();
               }}
-              className="absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-amber-500/40 border border-amber-400/60 text-amber-300 hover:text-white flex items-center justify-center backdrop-blur-md shadow-lg shadow-black/60 transition-transform active:scale-90 cursor-pointer"
+              className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-30 w-11 h-11 md:w-10 md:h-10 rounded-full bg-black/45 hover:bg-black/70 text-white flex items-center justify-center transition-colors cursor-pointer"
               aria-label="ข่าวก่อนหน้า"
               title="ก่อนหน้า"
             >
-              <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
+              <ChevronLeft className="w-5 h-5 stroke-[1.5]" />
             </button>
 
             <button
@@ -188,127 +177,86 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
                 e.stopPropagation();
                 handleNext();
               }}
-              className="absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-amber-500/40 border border-amber-400/60 text-amber-300 hover:text-white flex items-center justify-center backdrop-blur-md shadow-lg shadow-black/60 transition-transform active:scale-90 cursor-pointer"
+              className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-30 w-11 h-11 md:w-10 md:h-10 rounded-full bg-black/45 hover:bg-black/70 text-white flex items-center justify-center transition-colors cursor-pointer"
               aria-label="ข่าวถัดไป"
               title="ถัดไป"
             >
-              <ChevronRight className="w-5 h-5 stroke-[2.5]" />
+              <ChevronRight className="w-5 h-5 stroke-[1.5]" />
             </button>
+          </>
+        )}
 
-            {/* Badge Overlay (Top Left) */}
-            <div className="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-4 flex items-center gap-1.5 z-30 pointer-events-none">
-              <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 text-[10px] sm:text-xs font-bold tracking-wide shadow-md shadow-amber-500/30 flex items-center gap-1 font-mono">
-                <Radio className="w-2.5 h-2.5 sm:w-3 sm:h-3 animate-pulse text-slate-950" />
-                <span>{current.badge || 'ข่าวเด่น สตง.'}</span>
-              </span>
-              <span className="px-2 py-0.5 rounded bg-[#020b1e]/85 border border-amber-400/40 text-amber-300 text-[10px] sm:text-xs font-medium hidden sm:inline">
-                {current.category}
-              </span>
-            </div>
+        {/* Quiet Share button (top-right) */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShareStory(current);
+          }}
+          className="absolute top-4 right-4 sm:top-6 sm:right-6 z-30 inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] px-3 rounded-[4px] bg-black/45 hover:bg-black/70 text-white text-[13px] font-medium transition-colors cursor-pointer"
+          title="แชร์ข่าวนี้ไปยัง LINE / Facebook / X"
+          aria-label="แชร์ข่าวนี้"
+        >
+          <Share2 className="w-4 h-4 stroke-[1.5]" />
+          <span>แชร์</span>
+        </button>
 
-            {/* Share Action Button Floating on Top-Right of Image */}
-            <div className="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-4 flex items-center gap-1.5 z-30">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShareStory(current);
-                }}
-                className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1 rounded-xl bg-[#040e2b]/80 hover:bg-amber-500/25 text-amber-200 hover:text-white border border-amber-400/40 text-[10px] sm:text-xs font-semibold transition-all active:scale-95 whitespace-nowrap shadow-md backdrop-blur-md cursor-pointer"
-                title="แชร์ข่าวนี้ไปยัง LINE / Facebook / X"
+        {/* Bottom-left white caption overlay + bottom-right pagination dots */}
+        <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-none">
+          <div className="section-shell pb-6 sm:pb-10 pt-12 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="max-w-3xl pointer-events-auto">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-normal text-white/85 mb-2">
+                {current.badge && <span>{current.badge}</span>}
+                {current.category && <span>{current.category}</span>}
+              </div>
+
+              <a
+                href={current.linkUrl}
+                target={current.linkUrl.startsWith('http') ? '_blank' : undefined}
+                rel="noopener noreferrer"
+                className="block group focus-visible:outline-2 focus-visible:outline-white rounded"
+                title={`คลิกเพื่ออ่านรายละเอียด: ${current.title}`}
               >
-                <Share2 className="w-3 h-3 text-amber-400" />
-                <span>แชร์</span>
-              </button>
-            </div>
-          </div>
+                <h1 className="text-[26px] leading-[38px] md:text-[40px] md:leading-[52px] font-medium text-white group-hover:underline underline-offset-4 break-words">
+                  {current.title}
+                </h1>
+              </a>
 
-          {/* Clean Text & Action Bar Directly Below the 16:9 Image */}
-          <div
-            className={`px-4 sm:px-6 lg:px-10 xl:px-12 py-4 sm:py-5 border-t transition-colors ${
-              isClean
-                ? 'bg-gradient-to-b from-white via-[#fcf9f2] to-[#f6eedb] border-[#d4af37]/50'
-                : 'bg-gradient-to-b from-[#071840] via-[#051231] to-[#030b21] border-amber-400/25'
-            }`}
-          >
-            <div className="max-w-[1920px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-6">
-              {/* Story Headline */}
-              <div className="relative flex-1 min-w-0">
-                {validStories.map((story, idx) => {
+              {current.date && (
+                <p className="mt-2 text-[14px] leading-[22px] text-white/80">
+                  {current.date}
+                </p>
+              )}
+            </div>
+
+            {validStories.length > 1 && (
+              <div
+                className="flex items-center gap-2 pointer-events-auto shrink-0 pb-1"
+                role="tablist"
+                aria-label="เลือกข่าวไฮไลต์"
+              >
+                {validStories.map((s, idx) => {
                   const isActive = idx === currentIndex;
                   return (
-                    <div
-                      key={`headline-${story.id}`}
-                      className={`transition-opacity duration-700 ease-in-out ${
-                        isActive
-                          ? 'opacity-100 relative'
-                          : 'opacity-0 absolute inset-0 pointer-events-none'
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => {
+                        playDigitalSound('click');
+                        setCurrentIndex(idx);
+                      }}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${
+                        isActive ? 'w-6 bg-white' : 'w-2 bg-white/45 hover:bg-white/75'
                       }`}
-                    >
-                      <a
-                        href={story.linkUrl}
-                        target={story.linkUrl.startsWith('http') ? '_blank' : undefined}
-                        rel="noopener noreferrer"
-                        className="block group/title focus:outline-none"
-                        title={`คลิกเพื่ออ่านรายละเอียด: ${story.title}`}
-                      >
-                        <h2
-                          className={`text-base sm:text-lg md:text-xl lg:text-2xl font-extrabold leading-snug transition-colors line-clamp-2 break-words ${
-                            isClean
-                              ? 'text-slate-900 group-hover/title:text-[#8a5d00]'
-                              : 'text-white group-hover/title:text-amber-300'
-                          }`}
-                        >
-                          {story.title}
-                        </h2>
-                      </a>
-                      <div
-                        className={`mt-1.5 flex flex-wrap items-center gap-3 text-xs font-medium ${
-                          isClean ? 'text-slate-600' : 'text-slate-300'
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className={`w-3.5 h-3.5 ${isClean ? 'text-[#8a5d00]' : 'text-amber-400'}`} />
-                          <span>{story.date}</span>
-                        </span>
-                        <span className={isClean ? 'text-[#8a5d00] font-semibold' : 'text-amber-300/90 font-semibold'}>
-                          {story.category}
-                        </span>
-                      </div>
-                    </div>
+                      aria-label={`ไปยังข่าวที่ ${idx + 1}`}
+                      title={s.title}
+                    />
                   );
                 })}
               </div>
-
-              {/* Right Controls: Step Selectors */}
-              <div className="flex items-center justify-end gap-3 shrink-0">
-                <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 max-w-full">
-                  {validStories.map((s, idx) => {
-                    const isActive = idx === currentIndex;
-                    return (
-                      <button
-                        key={s.id}
-                        onClick={() => {
-                          playDigitalSound('click');
-                          setCurrentIndex(idx);
-                        }}
-                        className={`h-1.5 rounded-full transition-all shrink-0 cursor-pointer ${
-                          isActive
-                            ? isClean
-                              ? 'w-7 bg-gradient-to-r from-[#b8860b] to-[#d4af37] shadow-sm'
-                              : 'w-7 bg-gradient-to-r from-amber-400 to-yellow-400 shadow-[0_0_8px_rgba(245,158,11,0.7)]'
-                            : isClean
-                            ? 'w-2 bg-[#d8c79e] hover:bg-[#b8860b]'
-                            : 'w-2 bg-slate-600/80 hover:bg-amber-400/60'
-                        }`}
-                        aria-label={`ไปยังข่าวที่ ${idx + 1}`}
-                        title={s.title}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

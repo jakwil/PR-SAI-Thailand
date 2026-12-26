@@ -18,8 +18,8 @@ const SITE_THEME_KEY = 'sai_site_theme';
 const FONT_SCALE_KEY = 'sai_font_scale';
 
 const ThemeContext = createContext<ThemeContextValue>({
-  siteTheme: 'royal',
-  isClean: false,
+  siteTheme: 'clean',
+  isClean: true,
   setSiteTheme: () => {},
   toggleSiteTheme: () => {},
   fontScale: 'comfort',
@@ -29,9 +29,9 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 function readStoredTheme(): SiteTheme {
-  if (typeof window === 'undefined') return 'royal';
+  if (typeof window === 'undefined') return 'clean';
   const stored = window.localStorage.getItem(SITE_THEME_KEY);
-  return stored === 'clean' ? 'clean' : 'royal';
+  return stored === 'royal' ? 'royal' : 'clean';
 }
 
 function readStoredFontScale(): FontScale {
@@ -48,10 +48,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const root = document.documentElement;
     if (siteTheme === 'clean') {
       root.classList.add('theme-clean');
-      root.classList.remove('theme-royal');
+      root.classList.remove('theme-royal', 'dark');
       root.style.colorScheme = 'light';
     } else {
-      root.classList.add('theme-royal');
+      root.classList.add('theme-royal', 'dark');
       root.classList.remove('theme-clean');
       root.style.colorScheme = 'dark';
     }

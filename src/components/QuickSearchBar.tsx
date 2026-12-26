@@ -7,13 +7,11 @@ import {
   BookOpen,
   Film,
   BookMarked,
-  Sparkles,
   ExternalLink,
   Network,
   Cpu,
   Megaphone,
   ArrowRight,
-  Zap,
 } from 'lucide-react';
 import { AppData } from '../types';
 import { EAUDIT_FAQS, EAUDIT_DEEP_DIVE } from '../data/eAuditData';
@@ -52,81 +50,15 @@ interface QuickSearchBarProps {
   autoFocus?: boolean;
 }
 
-const DOMAIN_META: Record<
-  SearchDomainKey,
-  {
-    label: string;
-    shortLabel: string;
-    colorText: string;
-    cardBorder: string;
-    cardHover: string;
-    badgeBg: string;
-  }
-> = {
-  timeline: {
-    label: 'Timeline เหตุการณ์อาคาร สตง.',
-    shortLabel: 'Timeline อาคาร',
-    colorText: 'text-rose-300',
-    cardBorder: 'border-rose-500/30',
-    cardHover: 'hover:bg-rose-500/15 hover:border-rose-400/60',
-    badgeBg: 'bg-rose-500/20 text-rose-200 border-rose-400/30',
-  },
-  eaudit: {
-    label: 'ประเด็นเด่นที่น่าสนใจ · ข้อมูล e-Audit (ปีงบ 2570)',
-    shortLabel: 'e-Audit 2570',
-    colorText: 'text-amber-300',
-    cardBorder: 'border-amber-500/30',
-    cardHover: 'hover:bg-amber-500/15 hover:border-amber-400/60',
-    badgeBg: 'bg-amber-500/20 text-amber-200 border-amber-400/30',
-  },
-  works: {
-    label: 'คลังสื่อดิจิทัล & ข่าวสาร (Media Library)',
-    shortLabel: 'คลังสื่อดิจิทัล',
-    colorText: 'text-blue-300',
-    cardBorder: 'border-blue-500/30',
-    cardHover: 'hover:bg-blue-500/15 hover:border-blue-400/60',
-    badgeBg: 'bg-blue-500/20 text-blue-200 border-blue-400/30',
-  },
-  stories: {
-    label: 'ภาพข่าวไฮไลต์หน้าแรก',
-    shortLabel: 'ข่าวไฮไลต์',
-    colorText: 'text-cyan-300',
-    cardBorder: 'border-cyan-500/30',
-    cardHover: 'hover:bg-cyan-500/15 hover:border-cyan-400/60',
-    badgeBg: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30',
-  },
-  clips: {
-    label: 'ข่าว & คลิปไวรัล สตง.',
-    shortLabel: 'คลิปไวรัล',
-    colorText: 'text-pink-300',
-    cardBorder: 'border-pink-500/30',
-    cardHover: 'hover:bg-pink-500/15 hover:border-pink-400/60',
-    badgeBg: 'bg-pink-500/20 text-pink-200 border-pink-400/30',
-  },
-  bureau: {
-    label: 'โครงสร้าง ภารกิจ และผลงาน 4 กลุ่มงาน',
-    shortLabel: 'โครงสร้างกลุ่มงาน',
-    colorText: 'text-indigo-300',
-    cardBorder: 'border-indigo-500/30',
-    cardHover: 'hover:bg-indigo-500/15 hover:border-indigo-400/60',
-    badgeBg: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/30',
-  },
-  announcements: {
-    label: 'แถบประกาศข่าวด่วน',
-    shortLabel: 'ประกาศด่วน',
-    colorText: 'text-yellow-300',
-    cardBorder: 'border-yellow-500/30',
-    cardHover: 'hover:bg-yellow-500/15 hover:border-yellow-400/60',
-    badgeBg: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/30',
-  },
-  kb: {
-    label: 'คลังความรู้ สตง. (Knowledge Base)',
-    shortLabel: 'คลังความรู้',
-    colorText: 'text-emerald-300',
-    cardBorder: 'border-emerald-500/30',
-    cardHover: 'hover:bg-emerald-500/15 hover:border-emerald-400/60',
-    badgeBg: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
-  },
+const DOMAIN_META: Record<SearchDomainKey, { label: string; shortLabel: string }> = {
+  timeline: { label: 'Timeline เหตุการณ์อาคาร สตง.', shortLabel: 'Timeline อาคาร' },
+  eaudit: { label: 'ประเด็นเด่นที่น่าสนใจ · ข้อมูล e-Audit (ปีงบ 2570)', shortLabel: 'e-Audit 2570' },
+  works: { label: 'คลังสื่อดิจิทัล & ข่าวสาร (Media Library)', shortLabel: 'คลังสื่อดิจิทัล' },
+  stories: { label: 'ภาพข่าวไฮไลต์หน้าแรก', shortLabel: 'ข่าวไฮไลต์' },
+  clips: { label: 'ข่าว & คลิปไวรัล สตง.', shortLabel: 'คลิปไวรัล' },
+  bureau: { label: 'โครงสร้าง ภารกิจ และผลงาน 4 กลุ่มงาน', shortLabel: 'โครงสร้างกลุ่มงาน' },
+  announcements: { label: 'แถบประกาศข่าวด่วน', shortLabel: 'ประกาศด่วน' },
+  kb: { label: 'คลังความรู้ สตง. (Knowledge Base)', shortLabel: 'คลังความรู้' },
 };
 
 const DOMAIN_ORDER: SearchDomainKey[] = [
@@ -141,23 +73,24 @@ const DOMAIN_ORDER: SearchDomainKey[] = [
 ];
 
 function renderDomainIcon(domain: SearchDomainKey) {
+  const cls = 'w-4 h-4 text-[var(--text-secondary)] shrink-0';
   switch (domain) {
     case 'timeline':
-      return <Building className="w-3.5 h-3.5 text-rose-400" />;
+      return <Building className={cls} />;
     case 'eaudit':
-      return <Cpu className="w-3.5 h-3.5 text-amber-400" />;
+      return <Cpu className={cls} />;
     case 'works':
-      return <BookOpen className="w-3.5 h-3.5 text-blue-400" />;
+      return <BookOpen className={cls} />;
     case 'stories':
-      return <Radio className="w-3.5 h-3.5 text-cyan-400" />;
+      return <Radio className={cls} />;
     case 'clips':
-      return <Film className="w-3.5 h-3.5 text-pink-400" />;
+      return <Film className={cls} />;
     case 'bureau':
-      return <Network className="w-3.5 h-3.5 text-indigo-400" />;
+      return <Network className={cls} />;
     case 'announcements':
-      return <Megaphone className="w-3.5 h-3.5 text-yellow-400" />;
+      return <Megaphone className={cls} />;
     case 'kb':
-      return <BookMarked className="w-3.5 h-3.5 text-emerald-400" />;
+      return <BookMarked className={cls} />;
   }
 }
 
@@ -180,7 +113,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [autoFocus]);
 
-  // Pre-build a normalized sitewide index once per data change for <1ms instant search
   const searchIndex = useMemo<SearchIndexEntry[]>(() => {
     const entries: SearchIndexEntry[] = [];
 
@@ -194,15 +126,9 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
-      entries.push({
-        ...item,
-        titleLower,
-        metaLower,
-        searchText,
-      });
+      entries.push({ ...item, titleLower, metaLower, searchText });
     };
 
-    // 1. Hero Stories
     for (const s of data.heroStories || []) {
       const hasExt = Boolean(s.linkUrl && s.linkUrl.startsWith('http'));
       pushEntry(
@@ -220,7 +146,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
       );
     }
 
-    // 2. Incident Timeline
     for (const t of data.incidentTimeline || []) {
       pushEntry(
         {
@@ -236,7 +161,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
       );
     }
 
-    // 3. Published Works (Media Library)
     for (const w of data.publishedWorks || []) {
       const validUrl = w.linkUrl && w.linkUrl !== '#' && !w.linkUrl.startsWith('#') ? w.linkUrl : undefined;
       pushEntry(
@@ -254,7 +178,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
       );
     }
 
-    // 4. Viral Clips
     for (const c of data.viralClips || []) {
       const validUrl = c.linkUrl && c.linkUrl !== '#' && !c.linkUrl.startsWith('#') ? c.linkUrl : undefined;
       pushEntry(
@@ -272,7 +195,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
       );
     }
 
-    // 5. e-Audit FAQs + Deep Dive Data (Static Official Content)
     for (const faq of EAUDIT_FAQS) {
       pushEntry(
         {
@@ -347,8 +269,7 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
         id: 'eaudit-drone-gis',
         domain: 'eaudit',
         title: 'เทคโนโลยีโดรน ภาพถ่ายดาวเทียม และ GIS 3 มิติ (ICS VL260, DJI M350, Mavic 3E/3T)',
-        subtitle:
-          'ตรวจสอบน้ำท่วม ป่าชายเลน เหมืองแร่ และแบบจำลอง 3 มิติ (DEM/DTM, Orthophoto)',
+        subtitle: 'ตรวจสอบน้ำท่วม ป่าชายเลน เหมืองแร่ และแบบจำลอง 3 มิติ (DEM/DTM, Orthophoto)',
         metaLeft: 'Drone & GIS Audit',
         targetHash: '#public-interest',
       },
@@ -375,7 +296,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
       ]
     );
 
-    // 6. Bureau Structure (4 Groups) + Group Works
     for (const g of BUREAU_GROUPS) {
       pushEntry(
         {
@@ -408,7 +328,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
       );
     }
 
-    // 7. Marquee Announcements
     for (const msg of data.marqueeTicker?.messages || []) {
       if (!msg.active) continue;
       const isHash = msg.linkUrl?.startsWith('#');
@@ -424,7 +343,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
       });
     }
 
-    // 8. Knowledge Base
     for (const k of data.knowledgeBase || []) {
       const validUrl = k.sourceUrl && k.sourceUrl.startsWith('http') ? k.sourceUrl : undefined;
       pushEntry({
@@ -443,7 +361,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
 
   const cleanQuery = query.trim().toLowerCase();
 
-  // Instant scored search over the pre-indexed sitewide entries
   const { groupedResults, countsByDomain, totalResults, topResult } = useMemo(() => {
     const emptyCounts: Record<SearchDomainKey, number> = {
       timeline: 0,
@@ -513,10 +430,7 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
         bestOverall = list[0];
       }
       if (activeDomainFilter === 'all' || activeDomainFilter === domain) {
-        groups.push({
-          domain,
-          items: list.map((x) => x.entry),
-        });
+        groups.push({ domain, items: list.map((x) => x.entry) });
       }
     }
 
@@ -566,13 +480,10 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
   };
 
   return (
-    <div className="w-full flex flex-col gap-3">
-      {/* Instant Search Input */}
-      <div className="relative flex items-center bg-[#041238] border border-cyan-400/60 ring-2 ring-cyan-400/25 shadow-[0_0_24px_rgba(6,182,212,0.3)] rounded-2xl">
-        <div className="pl-3.5 pr-1 flex items-center justify-center shrink-0">
-          <Search className="w-4 h-4 text-cyan-300" />
-        </div>
-
+    <div className="w-full flex flex-col gap-4">
+      {/* Search Input */}
+      <div className="relative flex items-center">
+        <Search className="w-5 h-5 text-[var(--text-secondary)] absolute left-3.5 pointer-events-none" />
         <input
           ref={inputRef}
           type="text"
@@ -588,10 +499,9 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
             }
           }}
           placeholder="ค้นหาด่วนทั่วทั้งเว็บ: ข่าว / Timeline อาคาร / e-Audit / คลิป / กลุ่มงาน..."
-          className="w-full bg-transparent px-2.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-400 font-medium focus:outline-none"
+          className="input-clean w-full !pl-11 !pr-11 !h-[44px] !text-[15px]"
         />
-
-        {query ? (
+        {query && (
           <button
             type="button"
             onClick={() => {
@@ -599,36 +509,27 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
               setActiveDomainFilter('all');
               inputRef.current?.focus();
             }}
-            className="p-1.5 text-slate-400 hover:text-white mr-2 rounded-lg hover:bg-slate-800/80 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-heading)] absolute right-1.5 cursor-pointer"
             title="ล้างคำค้นหา"
+            aria-label="ล้างคำค้นหา"
           >
             <X className="w-4 h-4" />
           </button>
-        ) : (
-          <div className="hidden sm:flex items-center gap-1.5 mr-3 shrink-0">
-            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-300 font-mono bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-500/40">
-              <Zap className="w-2.5 h-2.5" />
-              <span>{searchIndex.length} รายการพร้อมค้นหา</span>
-            </span>
-          </div>
         )}
       </div>
 
-      {/* Quick Pills & Live Result Count */}
-      <div className="space-y-2 pb-2 border-b border-cyan-500/20">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-cyan-300 font-medium">
-          <span className="flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-cyan-400" />
-            <span>คำค้นหายอดนิยม (ค้นหาทั่วทั้งเว็บไซต์ทันที)</span>
+      {/* Quick Suggestions & Domain Filter Tabs */}
+      <div className="space-y-3 pb-3 border-b border-[var(--border-default)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--text-secondary)]">
+          <span>คำค้นหายอดนิยม (ค้นหาทั่วทั้งเว็บไซต์ทันที)</span>
+          <span className="tabular-nums">
+            {cleanQuery
+              ? `พบทั้งหมด ${totalResults} รายการ`
+              : `${searchIndex.length} รายการพร้อมค้นหา`}
           </span>
-          {cleanQuery && (
-            <span className="font-mono text-cyan-300 font-bold">
-              พบทั้งหมด {totalResults} รายการ
-            </span>
-          )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {quickPills.map((pill) => (
             <button
               key={pill}
@@ -638,10 +539,10 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
                 setActiveDomainFilter('all');
                 inputRef.current?.focus();
               }}
-              className={`px-2.5 py-1 rounded-lg text-[11px] transition-all font-medium cursor-pointer ${
+              className={`h-[34px] px-3 rounded-[4px] text-[13px] font-medium border transition-colors cursor-pointer ${
                 query === pill
-                  ? 'bg-cyan-400 text-slate-950 font-bold shadow-md shadow-cyan-500/30'
-                  : 'bg-[#061845] hover:bg-cyan-500/20 text-slate-200 border border-cyan-500/30'
+                  ? 'bg-[var(--accent-blue)] text-white border-[var(--accent-blue)]'
+                  : 'bg-[var(--surface-alt)] text-[var(--text-body)] border-[var(--border-default)] hover:border-[var(--text-secondary)]'
               }`}
             >
               {pill}
@@ -649,16 +550,15 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
           ))}
         </div>
 
-        {/* Domain Filter Chips when query matches multiple categories */}
         {cleanQuery && totalResults > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5 no-scrollbar">
+          <div className="flex items-center gap-5 overflow-x-auto pt-1 no-scrollbar">
             <button
               type="button"
               onClick={() => setActiveDomainFilter('all')}
-              className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+              className={`shrink-0 pb-1.5 text-[14px] font-medium border-b-2 transition-colors cursor-pointer ${
                 activeDomainFilter === 'all'
-                  ? 'bg-cyan-500 text-slate-950 border-cyan-300'
-                  : 'bg-[#03102e] border-slate-700 text-slate-300 hover:text-white'
+                  ? 'border-[var(--accent-blue)] text-[var(--text-heading)]'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
               }`}
             >
               ทั้งหมด ({totalResults})
@@ -668,10 +568,10 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
                 key={d}
                 type="button"
                 onClick={() => setActiveDomainFilter(d)}
-                className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                className={`shrink-0 pb-1.5 text-[14px] font-medium border-b-2 transition-colors cursor-pointer ${
                   activeDomainFilter === d
-                    ? 'bg-amber-400 text-slate-950 border-amber-300 font-bold'
-                    : 'bg-[#03102e] border-slate-700 text-slate-300 hover:text-white'
+                    ? 'border-[var(--accent-blue)] text-[var(--text-heading)]'
+                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
                 }`}
               >
                 {DOMAIN_META[d].shortLabel} ({countsByDomain[d]})
@@ -681,13 +581,15 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
         )}
       </div>
 
-      {/* Results Area (Scrollable inside modal, never clipped) */}
-      <div className="max-h-[58vh] overflow-y-auto pr-1 space-y-4">
+      {/* Results Area */}
+      <div className="max-h-[56vh] overflow-y-auto pr-1 space-y-6">
         {cleanQuery ? (
           totalResults === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-300 space-y-2">
-              <p>ไม่พบข้อมูลที่ตรงกับ &ldquo;{query}&rdquo; ในเว็บไซต์</p>
-              <p className="text-[11px] text-slate-400">
+            <div className="py-10 text-center space-y-2">
+              <p className="text-[15px] font-medium text-[var(--text-heading)]">
+                ไม่พบข้อมูลที่ตรงกับ &ldquo;{query}&rdquo; ในเว็บไซต์
+              </p>
+              <p className="text-[14px] text-[var(--text-secondary)]">
                 ลองค้นหาคำว่า &ldquo;e-Audit&rdquo;, &ldquo;อาคาร&rdquo;, &ldquo;ศาลอาญา&rdquo;, &ldquo;โดรน&rdquo;, หรือ &ldquo;กลุ่มงาน&rdquo;
               </p>
             </div>
@@ -700,9 +602,9 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
               const hiddenCount = group.items.length - visibleItems.length;
 
               return (
-                <div key={group.domain} className="space-y-2">
+                <div key={group.domain} className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className={`flex items-center gap-1.5 text-xs font-semibold ${meta.colorText}`}>
+                    <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--text-heading)]">
                       {renderDomainIcon(group.domain)}
                       <span>
                         {meta.label} ({group.items.length})
@@ -714,38 +616,36 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
                         onClick={() =>
                           setExpandedDomains((prev) => ({ ...prev, [group.domain]: true }))
                         }
-                        className="text-[11px] text-cyan-300 hover:text-white font-semibold cursor-pointer"
+                        className="text-[13px] text-[var(--accent-blue)] hover:underline font-medium cursor-pointer"
                       >
                         ดูทั้งหมดอีก {hiddenCount} รายการ ›
                       </button>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {visibleItems.map((entry) => (
                       <button
                         key={entry.id}
                         type="button"
                         onClick={() => handleOpenEntry(entry)}
-                        className={`text-left w-full p-2.5 rounded-xl bg-[#061848]/90 border ${meta.cardBorder} ${meta.cardHover} transition-all cursor-pointer group/res`}
+                        className="text-left w-full p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] hover:border-[var(--accent-blue)] transition-colors cursor-pointer group/res"
                       >
-                        <div className="flex items-center justify-between gap-2 text-[10px] mb-1">
-                          <span className={`px-1.5 py-0.5 rounded border font-medium truncate ${meta.badgeBg}`}>
-                            {entry.metaLeft}
-                          </span>
-                          <span className="text-slate-400 shrink-0 flex items-center gap-1">
+                        <div className="flex items-center justify-between gap-2 text-[13px] text-[var(--text-secondary)] mb-1.5">
+                          <span className="truncate">{entry.metaLeft}</span>
+                          <span className="shrink-0 inline-flex items-center gap-1">
                             {entry.metaRight && <span>{entry.metaRight}</span>}
                             {entry.externalUrl ? (
-                              <ExternalLink className="w-2.5 h-2.5 text-cyan-400" />
+                              <ExternalLink className="w-3.5 h-3.5" />
                             ) : (
-                              <ArrowRight className="w-2.5 h-2.5 text-slate-400 group-hover/res:translate-x-0.5 transition-transform" />
+                              <ArrowRight className="w-3.5 h-3.5 group-hover/res:translate-x-0.5 transition-transform" />
                             )}
                           </span>
                         </div>
-                        <h4 className="text-xs font-bold text-white line-clamp-1 group-hover/res:text-cyan-200 transition-colors">
+                        <h4 className="text-[15px] leading-[24px] font-medium text-[var(--text-heading)] line-clamp-1 group-hover/res:text-[var(--accent-blue)] transition-colors">
                           {entry.title}
                         </h4>
-                        <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">
+                        <p className="text-[13px] leading-[20px] text-[var(--text-secondary)] line-clamp-2 mt-1">
                           {entry.subtitle}
                         </p>
                       </button>
@@ -756,11 +656,11 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
             })
           )
         ) : (
-          <div className="py-5 text-center text-xs text-slate-300 space-y-1.5">
-            <p className="font-medium">
+          <div className="py-6 text-center space-y-1.5">
+            <p className="text-[15px] font-medium text-[var(--text-heading)]">
               พิมพ์คำค้นหาเพื่อค้นหาข้อมูลทุกส่วนในเว็บไซต์ทันที ({searchIndex.length} รายการ)
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[14px] text-[var(--text-secondary)]">
               ครอบคลุม ข่าวสาร · คลังสื่อดิจิทัล · Timeline อาคาร สตง. · ข้อมูล e-Audit 2570 · โครงสร้าง 4 กลุ่มงาน · คลิปไวรัล
             </p>
           </div>

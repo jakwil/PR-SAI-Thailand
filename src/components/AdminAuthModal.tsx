@@ -10,7 +10,7 @@ import {
   RefreshCw,
   ArrowRight,
   KeyRound,
-  UserCheck
+  UserCheck,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import {
@@ -19,7 +19,7 @@ import {
   isAuthorizedAdminEmail,
   isPasscodeExemptAdminEmail,
   signInAdminWithGoogle,
-  signOutAdmin
+  signOutAdmin,
 } from '../firebase';
 import { playDigitalSound } from '../utils/audioEffects';
 
@@ -161,22 +161,21 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-md rounded-2xl bg-gradient-to-b from-[#091b48] via-[#07153b] to-[#040e28] border border-amber-400/45 shadow-[0_25px_70px_rgba(0,0,0,0.9),0_0_35px_rgba(245,158,11,0.2)] overflow-hidden ring-1 ring-white/10">
-        {/* Top Accent Line */}
-        <div className="h-1 bg-gradient-to-r from-amber-400 via-yellow-300 to-cyan-400" />
-
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 dialog-backdrop"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="relative w-full max-w-md rounded-[12px] dialog-surface overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-cyan-500/20 bg-[#05112f] flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-300">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-white">
+        <div className="px-6 py-4 border-b border-[var(--border-default)] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <ShieldCheck className="w-5 h-5 text-[var(--text-heading)] shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-medium text-[var(--text-heading)]">
                 เข้าสู่ระบบผู้ดูแลหลัก (Full Admin)
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[13px] text-[var(--text-secondary)]">
                 เลือก Google Account เพื่อยืนยันสิทธิ์ผู้ดูแลระบบ
               </p>
             </div>
@@ -185,23 +184,23 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
             title="ปิดหน้าต่าง"
+            aria-label="ปิดหน้าต่าง"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4">
-          {/* Error Notice */}
+        <div className="p-6 space-y-5">
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-[8px] bg-[var(--surface-alt)] border border-[#DC2626] text-[13px] flex items-start gap-2.5 text-[var(--text-body)]">
+              <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="leading-relaxed">{errorMsg}</p>
+                <p className="leading-[20px]">{errorMsg}</p>
                 {unauthorizedDomainHint && (
-                  <p className="text-[11px] font-mono text-amber-300 bg-black/40 px-2 py-1 rounded">
+                  <p className="text-[13px] font-medium text-[var(--text-heading)] break-all">
                     Domain ที่ต้องเพิ่ม: {unauthorizedDomainHint}
                   </p>
                 )}
@@ -209,207 +208,195 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
             </div>
           )}
 
-          <>
-              {/* Step Indicator */}
-              <div className="flex items-center gap-2 text-[11px]">
-                <div
-                  className={`flex-1 px-2.5 py-1.5 rounded-lg border flex items-center gap-1.5 ${
-                    googleUser
-                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                      : 'bg-amber-500/15 border-amber-400/50 text-amber-300 font-semibold'
-                  }`}
-                >
-                  {googleUser ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <UserCheck className="w-3.5 h-3.5 shrink-0" />}
-                  <span>1. เลือก Google Account</span>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                <div
-                  className={`flex-1 px-2.5 py-1.5 rounded-lg border flex items-center gap-1.5 ${
-                    googleUser
-                      ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-300 font-semibold'
-                      : 'bg-slate-900/60 border-slate-700/60 text-slate-400'
-                  }`}
-                >
-                  <KeyRound className="w-3.5 h-3.5 shrink-0" />
-                  <span>2. ยืนยัน Passcode</span>
-                </div>
+          {/* Step Indicator */}
+          <div className="flex items-center gap-2 text-[13px]">
+            <div
+              className={`flex-1 pb-2 border-b-2 flex items-center gap-1.5 ${
+                googleUser
+                  ? 'border-[#12B76A] text-[var(--text-heading)] font-medium'
+                  : 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+              }`}
+            >
+              {googleUser ? (
+                <CheckCircle2 className="w-4 h-4 text-[#12B76A] shrink-0" />
+              ) : (
+                <UserCheck className="w-4 h-4 shrink-0" />
+              )}
+              <span>1. เลือก Google Account</span>
+            </div>
+            <div
+              className={`flex-1 pb-2 border-b-2 flex items-center gap-1.5 ${
+                googleUser
+                  ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                  : 'border-[var(--border-default)] text-[var(--text-secondary)]'
+              }`}
+            >
+              <KeyRound className="w-4 h-4 shrink-0" />
+              <span>2. ยืนยัน Passcode</span>
+            </div>
+          </div>
+
+          {!googleUser ? (
+            <div className="space-y-3">
+              <p className="text-[14px] text-[var(--text-body)] leading-[22px]">
+                กรุณาเลือกบัญชี <strong className="font-medium text-[var(--text-heading)]">Google Account</strong> ที่ได้รับสิทธิ์ผู้ดูแลระบบเพื่อดำเนินการต่อ:
+              </p>
+
+              <div className="space-y-2">
+                {ADMIN_EMAILS.map((email, idx) => {
+                  const noPasscode = isPasscodeExemptAdminEmail(email);
+                  return (
+                    <button
+                      key={email}
+                      type="button"
+                      disabled={isSigningInGoogle}
+                      onClick={() => handleSelectGoogleAccount(email)}
+                      className="w-full p-3.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] hover:border-[var(--accent-blue)] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer disabled:opacity-50"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-full bg-[var(--surface-bg)] border border-[var(--border-default)] text-[var(--text-heading)] flex items-center justify-center shrink-0 font-medium text-[14px]">
+                          G
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-medium text-[var(--text-heading)] truncate">
+                            {email}
+                          </div>
+                          <div className="text-[13px] text-[var(--text-secondary)] flex items-center gap-1.5 flex-wrap">
+                            <span>บัญชีผู้ดูแลระบบ #{idx + 1} · Google Sign-In</span>
+                            {noPasscode && (
+                              <span className="text-[#12B76A] font-medium">
+                                · ไม่ต้องใช้ Passcode
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+                    </button>
+                  );
+                })}
               </div>
 
-              {!googleUser ? (
-                /* STEP 1: Choose one of the 2 Google Accounts */
-                <div className="space-y-3">
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    กรุณาเลือกบัญชี <strong className="text-amber-300">Google Account</strong> ที่ได้รับสิทธิ์ผู้ดูแลระบบเพื่อดำเนินการต่อ:
-                  </p>
-
-                  <div className="space-y-2">
-                    {ADMIN_EMAILS.map((email, idx) => {
-                      const noPasscode = isPasscodeExemptAdminEmail(email);
-                      return (
-                        <button
-                          key={email}
-                          type="button"
-                          disabled={isSigningInGoogle}
-                          onClick={() => handleSelectGoogleAccount(email)}
-                          className="w-full p-3 rounded-xl bg-[#030d26] hover:bg-blue-900/40 border border-cyan-500/30 hover:border-amber-400/60 transition-all flex items-center justify-between gap-3 text-left group cursor-pointer disabled:opacity-50"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-full bg-white text-slate-900 flex items-center justify-center shrink-0 shadow-sm font-bold text-sm">
-                              G
-                            </div>
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors truncate">
-                                {email}
-                              </div>
-                              <div className="text-[10px] text-slate-400 flex items-center gap-1.5 flex-wrap">
-                                <span>บัญชีผู้ดูแลระบบ #{idx + 1} · Google Sign-In</span>
-                                {noPasscode && (
-                                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-semibold">
-                                    ไม่ต้องใช้ Passcode
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <ArrowRight className="w-4 h-4 text-cyan-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isSigningInGoogle}
-                    onClick={() => handleSelectGoogleAccount()}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 text-xs font-bold shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
-                  >
-                    {isSigningInGoogle ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>กำลังเปิดหน้าต่างเลือกบัญชี Google...</span>
-                      </>
-                    ) : (
-                      <>
-                        <UserCheck className="w-4 h-4" />
-                        <span>เปิดหน้าต่างเลือกบัญชี Google Account</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              ) : (
-                /* STEP 2: Verify Passcode for Selected Google Account */
-                <form onSubmit={handleVerifyPasscode} className="space-y-4">
-                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {googleUser.photoURL ? (
-                        <img
-                          src={googleUser.photoURL}
-                          alt={googleUser.email || 'Admin'}
-                          className="w-9 h-9 rounded-full border border-emerald-400/50 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-9 h-9 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300 font-bold text-sm shrink-0">
-                          {googleUser.email?.[0]?.toUpperCase() || 'A'}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="text-[10px] text-emerald-300 font-semibold">
-                          ยืนยัน Google Account สำเร็จ
-                        </div>
-                        <div className="text-xs font-bold text-white truncate font-mono">
-                          {googleUser.email}
-                        </div>
-                      </div>
+              <button
+                type="button"
+                disabled={isSigningInGoogle}
+                onClick={() => handleSelectGoogleAccount()}
+                className="btn-primary w-full disabled:opacity-60"
+              >
+                {isSigningInGoogle ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>กำลังเปิดหน้าต่างเลือกบัญชี Google...</span>
+                  </>
+                ) : (
+                  <>
+                    <UserCheck className="w-4 h-4" />
+                    <span>เปิดหน้าต่างเลือกบัญชี Google Account</span>
+                  </>
+                )}
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleVerifyPasscode} className="space-y-4">
+              <div className="p-3.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  {googleUser.photoURL ? (
+                    <img
+                      src={googleUser.photoURL}
+                      alt={googleUser.email || 'Admin'}
+                      className="w-9 h-9 rounded-full border border-[var(--border-default)] shrink-0"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-[var(--surface-bg)] border border-[var(--border-default)] flex items-center justify-center text-[var(--text-heading)] font-medium text-[14px] shrink-0">
+                      {googleUser.email?.[0]?.toUpperCase() || 'A'}
                     </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[13px] text-[#12B76A] font-medium">
+                      ยืนยัน Google Account สำเร็จ
+                    </div>
+                    <div className="text-[14px] font-medium text-[var(--text-heading)] truncate">
+                      {googleUser.email}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  className="btn-secondary !h-[36px] !px-3 !text-[13px] shrink-0"
+                >
+                  สลับบัญชี
+                </button>
+              </div>
+
+              {isPasscodeExemptAdminEmail(googleUser.email) ? (
+                <div className="space-y-4">
+                  <p className="text-[14px] text-[var(--text-body)] bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] p-3.5">
+                    บัญชีนี้ได้รับอนุญาตให้เข้าใช้งานระบบ Admin ด้วย Google Account โดยไม่ต้องกรอก Passcode
+                  </p>
+                  <div className="flex items-center justify-end gap-2">
+                    <button type="button" onClick={onClose} className="btn-secondary">
+                      ยกเลิก
+                    </button>
                     <button
                       type="button"
-                      onClick={handleSwitchAccount}
-                      className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shrink-0 cursor-pointer transition-colors"
+                      onClick={() => {
+                        playDigitalSound('confirm');
+                        onAuthSuccess(googleUser.email!.trim().toLowerCase());
+                      }}
+                      className="btn-primary"
                     >
-                      สลับบัญชี
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>เข้าสู่ระบบ Admin ทันที</span>
                     </button>
                   </div>
-
-                  {isPasscodeExemptAdminEmail(googleUser.email) ? (
-                    <div className="space-y-3">
-                      <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3">
-                        บัญชีนี้ได้รับอนุญาตให้เข้าใช้งานระบบ Admin ด้วย Google Account โดยไม่ต้องกรอก Passcode
-                      </p>
-                      <div className="flex items-center justify-end gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={onClose}
-                          className="px-4 py-2 rounded-xl border border-slate-700 text-xs text-slate-300 hover:text-white hover:bg-white/5 cursor-pointer"
-                        >
-                          ยกเลิก
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playDigitalSound('confirm');
-                            onAuthSuccess(googleUser.email!.trim().toLowerCase());
-                          }}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 hover:from-emerald-300 hover:to-cyan-400 text-slate-950 text-xs font-bold shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <ShieldCheck className="w-4 h-4" />
-                          <span>เข้าสู่ระบบ Admin ทันที</span>
-                        </button>
-                      </div>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-[14px] text-[var(--text-heading)] font-medium mb-1.5">
+                      กรอก Passcode ประจำบัญชีนี้
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[var(--text-secondary)] absolute left-3 top-[12px] pointer-events-none" />
+                      <input
+                        type={showPasscode ? 'text' : 'password'}
+                        value={passcode}
+                        onChange={(e) => setPasscode(e.target.value)}
+                        autoFocus
+                        placeholder="ระบุ Passcode..."
+                        className="input-clean w-full !pl-9 !pr-10 !h-[42px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPasscode(!showPasscode)}
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-heading)] absolute right-1 top-[3px] cursor-pointer"
+                        title={showPasscode ? 'ซ่อน Passcode' : 'แสดง Passcode'}
+                      >
+                        {showPasscode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
-                  ) : (
-                    <>
-                      <div>
-                        <label className="block text-xs text-slate-300 font-semibold mb-1.5">
-                          กรอก Passcode ประจำบัญชีนี้
-                        </label>
-                        <div className="relative">
-                          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                            <Lock className="w-4 h-4 text-cyan-400" />
-                          </div>
-                          <input
-                            type={showPasscode ? 'text' : 'password'}
-                            value={passcode}
-                            onChange={(e) => setPasscode(e.target.value)}
-                            autoFocus
-                            placeholder="ระบุ Passcode..."
-                            className="w-full pl-9 pr-10 py-2.5 bg-[#030d26] border border-cyan-500/35 focus:border-amber-400 rounded-xl text-sm text-white outline-none font-mono"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPasscode(!showPasscode)}
-                            className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-white cursor-pointer"
-                            title={showPasscode ? 'ซ่อน Passcode' : 'แสดง Passcode'}
-                          >
-                            {showPasscode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
+                  </div>
 
-                      <div className="flex items-center justify-end gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={onClose}
-                          className="px-4 py-2 rounded-xl border border-slate-700 text-xs text-slate-300 hover:text-white hover:bg-white/5 cursor-pointer"
-                        >
-                          ยกเลิก
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={isVerifyingPasscode}
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 text-xs font-bold shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                        >
-                          <ShieldCheck className="w-4 h-4" />
-                          <span>{isVerifyingPasscode ? 'กำลังตรวจสอบ...' : 'เข้าสู่ระบบ Admin'}</span>
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </form>
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" onClick={onClose} className="btn-secondary">
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isVerifyingPasscode}
+                      className="btn-primary disabled:opacity-60"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>{isVerifyingPasscode ? 'กำลังตรวจสอบ...' : 'เข้าสู่ระบบ Admin'}</span>
+                    </button>
+                  </div>
+                </>
               )}
-          </>
+            </form>
+          )}
         </div>
       </div>
     </div>
   );
 };
-

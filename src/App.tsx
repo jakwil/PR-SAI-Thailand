@@ -46,7 +46,6 @@ import {
 import { AppData, GroupWorkItem } from './types';
 import { ShieldCheck, Network, ChevronRight, AlertTriangle } from 'lucide-react';
 import { recordVisitorVisit } from './utils/analytics';
-import { useSiteTheme } from './contexts/ThemeContext';
 
 const ADMIN_VERIFIED_SESSION_KEY = 'sai_admin_verified_email';
 
@@ -685,7 +684,6 @@ const initialData: AppData = {
 };
 
 export default function App() {
-  const { isClean } = useSiteTheme();
   const [hasHydratedLiveData, setHasHydratedLiveData] = useState<boolean>(() =>
     Boolean(getCachedAppDataSnapshot())
   );
@@ -1188,33 +1186,8 @@ export default function App() {
   };
 
   return (
-    <div
-      className={`relative min-h-screen overflow-x-clip transition-colors duration-300 ${
-        isClean
-          ? 'bg-[#faf7f0] text-slate-900 selection:bg-amber-200 selection:text-slate-900'
-          : 'bg-[#020717] text-slate-100 selection:bg-amber-500/30 selection:text-amber-200'
-      }`}
-    >
-      {/* Royal Luxury Ambient Light Orbs (Only in Royal Navy Dark Mode) */}
-      {!isClean && (
-        <div
-          className="fixed inset-0 pointer-events-none z-0 overflow-hidden transform-gpu"
-          style={{
-            contain: 'strict',
-            backgroundImage: [
-              'radial-gradient(650px 550px at 32% 6%, rgba(245, 158, 11, 0.12), transparent 72%)',
-              'radial-gradient(620px 520px at 5% 32%, rgba(217, 119, 6, 0.1), transparent 72%)',
-              'radial-gradient(540px 480px at 94% 40%, rgba(29, 78, 216, 0.15), transparent 72%)',
-              'radial-gradient(680px 540px at 42% 58%, rgba(67, 56, 202, 0.14), transparent 72%)',
-              'radial-gradient(580px 480px at 92% 76%, rgba(245, 158, 11, 0.1), transparent 72%)',
-              'radial-gradient(680px 500px at 14% 94%, rgba(30, 64, 175, 0.14), transparent 72%)',
-            ].join(', '),
-          }}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Ambient Architectural Background */}
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--surface-bg)] text-[var(--ink-body)] transition-colors duration-200">
+      {/* Ambient Architectural Background (intentionally empty in clean theme) */}
       <ThreeCanvas />
 
       {/* Main Content Layer */}
@@ -1232,19 +1205,13 @@ export default function App() {
 
         {/* Successful Biometric + Google Admin Login Toast Notification */}
         {loginToast && (
-          <div
-            className={`fixed top-20 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl border text-sm shadow-2xl animate-fadeIn ${
-              isClean
-                ? 'bg-gradient-to-br from-white via-[#fcf8ee] to-[#f7efdb] border-[#d4af37]/75 text-slate-900 shadow-[0_12px_32px_rgba(161,118,22,0.18)]'
-                : 'bg-[#06153d] border-cyan-500/50 text-cyan-300 shadow-cyan-500/20'
-            }`}
-          >
-            <ShieldCheck className={`w-5 h-5 shrink-0 ${isClean ? 'text-[#8a5d00]' : 'text-cyan-400'}`} />
+          <div className="fixed top-[72px] right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--ink-body)] text-[14px] animate-fadeIn">
+            <ShieldCheck className="w-5 h-5 stroke-[1.5] text-[#15803D] dark:text-[#4ADE80] shrink-0" />
             <div>
-              <span className={`font-bold block ${isClean ? 'text-slate-900' : 'text-white'}`}>
+              <span className="font-medium block text-[var(--ink-heading)]">
                 ยืนยันตัวตนผู้ดูแลระบบสำเร็จ
               </span>
-              <span className={`text-xs font-mono ${isClean ? 'text-[#8a5d00]' : 'text-cyan-400'}`}>
+              <span className="text-[13px] text-[var(--ink-secondary)]">
                 เข้าสู่ระบบ: {adminEmail || 'ผู้ดูแลระบบ สตง.'}
               </span>
             </div>
@@ -1253,71 +1220,41 @@ export default function App() {
 
         <main className="flex-1">
           {firestoreQuotaExceeded && data.publishedWorks.length <= initialData.publishedWorks.length && (
-            <div className="w-full max-w-[1920px] px-3 sm:px-6 lg:px-8 mx-auto pt-3">
+            <div className="w-full bg-[var(--surface-alt)] border-b border-[var(--border-default)]">
               <div
                 role="status"
-                className={`flex items-start gap-3 px-4 py-3 rounded-xl border text-xs sm:text-sm shadow-sm ${
-                  isClean
-                    ? 'bg-amber-50 border-amber-400/70 text-amber-950'
-                    : 'bg-amber-950/60 border-amber-400/50 text-amber-100'
-                }`}
+                className="section-shell py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--ink-body)]"
               >
-                <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <p className="font-bold">
+                <AlertTriangle className="w-4 h-4 stroke-[1.5] text-[#B45309] dark:text-[#FBBF24] shrink-0 mt-1" />
+                <div className="leading-[1.6]">
+                  <span className="font-medium text-[var(--ink-heading)]">
                     ฐานข้อมูลใช้งานโควตาการอ่านฟรีรายวันครบกำหนดชั่วคราว (ข้อมูลที่อัปเดตทั้งหมดยังคงปลอดภัยในระบบ)
-                  </p>
-                  <p className="opacity-90 leading-relaxed">
+                  </span>{' '}
+                  <span className="text-[var(--ink-secondary)]">
                     ระบบจะรีเซ็ตโควตาการอ่านใหม่โดยอัตโนมัติในรอบวันถัดไป (หลัง 00:00 น. เวลา Pacific / ประมาณ 15:00 น. เวลาไทย) ขณะนี้หน้าเว็บจึงแสดงข้อมูลสำรองชั่วคราว
-                  </p>
+                  </span>
                 </div>
               </div>
             </div>
           )}
           {!hasHydratedLiveData ? (
-            <div className="w-full py-3 sm:py-4 space-y-4 animate-pulse">
-              <div
-                className={`h-10 w-full border-y ${
-                  isClean ? 'bg-[#fcf7ea]/90 border-[#d4af37]/40' : 'bg-[#071842]/80 border-amber-400/25'
-                }`}
-              />
-              <div
-                className={`w-full aspect-video border-y ${
-                  isClean
-                    ? 'bg-gradient-to-r from-[#fffdf8] via-[#f8efd9] to-[#fffdf8] border-[#d4af37]/45'
-                    : 'bg-gradient-to-r from-[#061539] via-[#0a2159] to-[#061539] border-amber-400/30'
-                }`}
-              />
-              <div className="w-full max-w-[1920px] px-4 sm:px-6 lg:px-10 mx-auto space-y-2 py-2">
-                <div
-                  className={`h-6 w-2/3 sm:w-1/2 rounded-lg ${
-                    isClean ? 'bg-[#f1e5c8]' : 'bg-[#0a2159]'
-                  }`}
-                />
-                <div
-                  className={`h-4 w-1/3 rounded-md ${
-                    isClean ? 'bg-[#f5ebd4]' : 'bg-[#081a44]'
-                  }`}
-                />
+            <div className="w-full space-y-6 pb-12" aria-busy="true" aria-label="กำลังโหลดข้อมูล">
+              <div className="h-10 w-full bg-[var(--surface-alt)] border-b border-[var(--border-default)]" />
+              <div className="w-full h-[70vh] sm:h-[80vh] bg-[var(--surface-alt)]" />
+              <div className="section-shell space-y-3">
+                <div className="h-7 w-2/3 sm:w-1/2 rounded-[4px] bg-[var(--surface-alt)]" />
+                <div className="h-4 w-1/3 rounded-[4px] bg-[var(--surface-alt)]" />
               </div>
             </div>
           ) : (
             <>
-              {/* 1. Hero Carousel (Highlight ภาพข่าวหมุน 16:9 เต็มความกว้าง + ข้อความด้านล่าง) พร้อมแถบประกาศวิ่ง Marquee Ticker */}
+              {/* 1. Hero Carousel พร้อมแถบประกาศวิ่ง Marquee Ticker */}
               <HeroSection
                 stories={data.heroStories || []}
                 marqueeTicker={data.marqueeTicker || defaultMarqueeTicker}
               />
 
-              {/* 3. ศูนย์ข้อมูลสถานการณ์ฉุกเฉินและวิศวกรรมโครงสร้าง สตง. (ขึ้นมาต่อจากส่วนคลิปไวรัล) */}
-              <BuildingIncidentSection
-                timeline={data.incidentTimeline}
-                onAskAiAboutIncident={() =>
-                  handleAskAi('ช่วยสรุปข้อเท็จจริงและมาตรการความปลอดภัยจากเหตุการณ์อาคาร สตง. ทรุดตัว')
-                }
-              />
-
-              {/* 4. คลังสื่อดิจิทัล & วารสาร */}
+              {/* 2. คลังสื่อดิจิทัล & วารสาร */}
               <PublishedWorksSection
                 works={data.publishedWorks}
                 isSyncing={isSyncingWorks}
@@ -1338,6 +1275,14 @@ export default function App() {
                 }}
               />
 
+              {/* 3. ศูนย์ข้อมูลสถานการณ์ฉุกเฉินและวิศวกรรมโครงสร้าง สตง. */}
+              <BuildingIncidentSection
+                timeline={data.incidentTimeline}
+                onAskAiAboutIncident={() =>
+                  handleAskAi('ช่วยสรุปข้อเท็จจริงและมาตรการความปลอดภัยจากเหตุการณ์อาคาร สตง. ทรุดตัว')
+                }
+              />
+
               {/* 6. ข้อมูล e-Audit */}
               <PublicInterestSection />
             </>
@@ -1345,38 +1290,18 @@ export default function App() {
 
           {/* Quick End CTA Strip: รู้จัก 4 กลุ่มงานของเรา */}
           <section
-            className={`w-full py-10 transition-colors ${
-              isClean
-                ? 'bg-gradient-to-b from-[#edf4f0] via-[#f6f5ee] to-[#faf7f0] border-t border-[#d4af37]/25'
-                : 'bg-gradient-to-b from-[#02091a]/85 to-[#020717]/90 border-t border-white/10'
-            }`}
+            id="org-structure"
+            className="w-full py-14 sm:py-24 bg-[var(--surface-alt)] border-t border-[var(--border-default)]"
           >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div
-                className={`relative rounded-2xl border-2 px-5 py-4 sm:px-7 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden transition-colors ${
-                  isClean
-                    ? 'bg-gradient-to-r from-white via-[#fcf7ea] to-[#f6e8c3] border-[#d4af37]/70 shadow-[0_12px_32px_rgba(161,118,22,0.12)]'
-                    : 'bg-gradient-to-r from-[#071946]/95 via-[#0a2159]/95 to-[#061539]/95 border-amber-400/35 shadow-[0_12px_36px_rgba(2,10,31,0.7)]'
-                }`}
-              >
-                {isClean && (
-                  <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#a67c00] via-[#f1d57e] to-[#a67c00] pointer-events-none" />
-                )}
-                <div className="flex items-start sm:items-center gap-3.5">
-                  <div
-                    className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 ${
-                      isClean
-                        ? 'bg-gradient-to-br from-[#fff6d6] to-[#f4dc94] border-[#d4af37]/75 text-[#8a5d00] shadow-sm'
-                        : 'bg-amber-400/15 border-amber-400/40 text-amber-300'
-                    }`}
-                  >
-                    <Network className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className={`text-base sm:text-lg font-extrabold ${isClean ? 'text-slate-900' : 'text-white'}`}>
+            <div className="section-shell">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 rounded-[12px] border border-[var(--border-gold)] bg-[var(--surface-bg)] p-6 sm:p-8 shadow-[0_4px_16px_rgba(15,23,42,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.4)]">
+                <div className="flex items-start gap-4 max-w-2xl">
+                  <Network className="w-5 h-5 stroke-[1.5] text-[var(--ink-heading)] shrink-0 mt-1.5" />
+                  <div className="space-y-1">
+                    <h3 className="text-[20px] sm:text-[24px] font-medium leading-[1.4] text-[var(--ink-heading)]">
                       รู้จัก 4 กลุ่มงานของเรา · สำนักประชาสัมพันธ์และสื่อสารองค์กร
                     </h3>
-                    <p className={`text-xs sm:text-sm font-medium mt-0.5 ${isClean ? 'text-slate-700' : 'text-slate-300'}`}>
+                    <p className="text-[15px] sm:text-[16px] text-[var(--ink-secondary)] leading-[1.65]">
                       ดูแผนผังโครงสร้างภายในและบทบาทภารกิจหลักของแต่ละกลุ่มงานแบบเต็มจอ
                     </p>
                   </div>
@@ -1384,14 +1309,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleOpenBureauStructure}
-                  className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-extrabold shadow-lg transition-all cursor-pointer shrink-0 ${
-                    isClean
-                      ? 'bg-gradient-to-r from-[#d4af37] via-[#e7c55c] to-[#c5961b] hover:brightness-105 text-slate-950 border border-[#b8860b] shadow-[0_6px_18px_rgba(184,134,11,0.22)]'
-                      : 'bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 shadow-amber-500/20'
-                  }`}
+                  className="btn-primary shrink-0 self-start md:self-center"
                 >
                   <span>เปิดดูโครงสร้างและภารกิจ</span>
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-4 h-4 stroke-[1.5]" />
                 </button>
               </div>
             </div>

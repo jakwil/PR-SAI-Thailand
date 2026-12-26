@@ -231,22 +231,22 @@ function getMediaTypeLabel(mediaType?: PublishedWork['mediaType']): {
     case 'video':
       return {
         label: '🎬 คลิปวิดีโอ / รายการ',
-        badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-400/40',
+        badgeClass: 'bg-[var(--surface-alt)] text-[#DC2626] dark:text-[#F87171] border-[var(--border-default)]',
       };
     case 'infographic':
       return {
         label: '📊 อินโฟกราฟิก',
-        badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+        badgeClass: 'bg-[var(--accent-blue)]/20 text-white border-[var(--border-default)]',
       };
     case 'report':
       return {
         label: '📄 รายงาน / เอกสาร',
-        badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+        badgeClass: 'bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] border-[var(--border-default)]',
       };
     default:
       return {
         label: '📷 ภาพข่าว / สื่อประชาสัมพันธ์',
-        badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40',
+        badgeClass: 'bg-[var(--accent-blue)]/20 text-white border-[var(--border-default)]',
       };
   }
 }
@@ -1615,66 +1615,65 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-xl">
-      <div className="relative w-full max-w-5xl h-[90vh] bg-[#05112f] border border-cyan-500/30 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-        {/* Header - Compact & Clean without wasting vertical space */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 sm:py-3 border-b border-cyan-500/20 bg-[#06163d]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
-              <Layers className="w-4 h-4" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 dialog-backdrop">
+      <div className="relative w-full max-w-6xl h-[92vh] bg-[var(--surface-bg)] border border-[var(--border-default)] rounded-[12px] flex flex-col overflow-hidden text-[var(--text-body)]">
+        {/* Header - Dense & Clean */}
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 h-14 shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-bg)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-[4px] bg-[var(--surface-alt)] border border-[var(--border-default)] flex items-center justify-center text-[var(--text-heading)] shrink-0">
+              <Layers className="w-4 h-4" strokeWidth={1.6} />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2 flex-wrap">
-                <span>ระบบบริหารจัดการข้อมูล PR - SAI Thailand</span>
-                <span className="text-[10px] px-2 py-0.5 rounded font-mono border bg-cyan-500/20 text-cyan-300 border-cyan-400/30">
-                  ADMIN
-                </span>
-              </h2>
-            </div>
+            <h2 className="text-[15px] font-medium text-[var(--text-heading)] flex items-center gap-2 truncate">
+              <span className="truncate">ระบบบริหารจัดการข้อมูล PR - SAI Thailand</span>
+              <span className="text-[13px] px-1.5 py-0.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-alt)] text-[var(--text-secondary)] font-normal shrink-0">
+                ADMIN
+              </span>
+            </h2>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             {saveError && (
-              <span className="flex items-center gap-1.5 text-xs text-rose-300 bg-rose-500/15 border border-rose-500/40 px-2.5 py-1 rounded-lg font-medium animate-fadeIn">
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-[13px] text-[#DC2626] px-2.5 py-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-alt)]">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                <span className="max-w-[240px] truncate" title={saveError}>{saveError}</span>
+                <span className="max-w-[220px] truncate" title={saveError}>{saveError}</span>
               </span>
             )}
             {saveSuccess && (
-              <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-medium animate-fadeIn">
+              <span className="inline-flex items-center gap-1.5 text-[13px] text-[#16A34A] font-medium">
                 <CheckCircle className="w-3.5 h-3.5" />
                 บันทึกแล้ว
               </span>
             )}
             <button
               onClick={onLogout}
-              className="px-2.5 sm:px-3 py-1 sm:py-1.5 text-xs text-rose-300 hover:text-white bg-rose-500/15 hover:bg-rose-500/25 rounded-lg border border-rose-500/30 transition-colors"
+              className="btn-secondary !h-9 !px-3 !text-[13px] !text-[#DC2626]"
             >
               ออกจากระบบ
             </button>
             <button
               onClick={onClose}
-              className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 transition-colors"
+              aria-label="ปิดหน้าต่างจัดการ"
+              className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-alt)] transition-colors"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" strokeWidth={1.6} />
             </button>
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex items-center gap-1.5 px-4 sm:px-6 py-2 border-b border-cyan-500/20 bg-[#040e28] overflow-x-auto select-none">
+        {/* Tab Navigation - Underline style */}
+        <div className="flex items-center gap-5 px-4 sm:px-6 border-b border-[var(--border-default)] bg-[var(--surface-bg)] overflow-x-auto select-none shrink-0">
           <button
             onClick={() => {
               playDigitalSound('select');
               setActiveTab('summaries');
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
+            className={`relative flex items-center gap-1.5 h-11 text-[13px] whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-[1px] ${
               activeTab === 'summaries'
-                ? 'bg-gradient-to-r from-cyan-500/30 to-blue-600/30 text-cyan-200 border border-cyan-400 font-bold shadow-[0_0_12px_rgba(6,182,212,0.4)]'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
             }`}
           >
-            <BarChart3 className="w-3.5 h-3.5 text-cyan-400" />
+            <BarChart3 className="w-4 h-4" strokeWidth={1.6} />
             <span>Overview</span>
           </button>
           <button
@@ -1682,21 +1681,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               playDigitalSound('select');
               setActiveTab('chatbot');
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
+            className={`relative flex items-center gap-1.5 h-11 text-[13px] whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-[1px] ${
               activeTab === 'chatbot'
-                ? 'bg-gradient-to-r from-cyan-500/30 to-blue-600/30 text-cyan-200 border border-cyan-400 font-bold shadow-[0_0_12px_rgba(6,182,212,0.4)]'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
             }`}
           >
-            <Bot className="w-3.5 h-3.5 text-cyan-400" />
+            <Bot className="w-4 h-4" strokeWidth={1.6} />
             <span>AI Chatbot</span>
-            <span
-              className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
-                chatbotSettings.enabled
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                  : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-              }`}
-            >
+            <span className="inline-flex items-center gap-1 text-[13px] text-[var(--text-secondary)]">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  chatbotSettings.enabled ? 'bg-[#16A34A]' : 'bg-[#DC2626]'
+                }`}
+              />
               {chatbotSettings.enabled ? 'เปิด' : 'ปิด'}
             </span>
           </button>
@@ -1705,24 +1703,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               playDigitalSound('select');
               setActiveTab('ticker');
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
+            className={`relative flex items-center gap-1.5 h-11 text-[13px] whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-[1px] ${
               activeTab === 'ticker'
-                ? 'bg-gradient-to-r from-amber-500/30 via-yellow-600/30 to-amber-500/30 text-amber-200 border border-amber-400 font-bold shadow-[0_0_12px_rgba(245,158,11,0.4)]'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
             }`}
           >
-            <div className="shrink-0">
-              <BeaconRippleDot color="#f59e0b" size="sm" />
-            </div>
+            <BeaconRippleDot color="#D97706" size="sm" />
             <span>แถบประกาศวิ่ง Ticker</span>
-            <span
-              className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
-                tickerSettings.enabled
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                  : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-              }`}
-            >
-              {tickerSettings.enabled ? `${tickerSettings.messages.filter((m) => m.active).length} ข้อความ` : 'ปิด'}
+            <span className="text-[13px] text-[var(--text-secondary)]">
+              ({tickerSettings.enabled ? `${tickerSettings.messages.filter((m) => m.active).length} ข้อความ` : 'ปิด'})
             </span>
           </button>
           <button
@@ -1730,114 +1720,114 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               playDigitalSound('select');
               setActiveTab('stories');
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
+            className={`relative flex items-center gap-1.5 h-11 text-[13px] whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-[1px] ${
               activeTab === 'stories'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
             }`}
           >
-            <Radio className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+            <Radio className="w-4 h-4" strokeWidth={1.6} />
             <span>Highlight ({storiesList.length}/10)</span>
           </button>
           <button
             onClick={() => setActiveTab('kb')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
+            className={`relative flex items-center gap-1.5 h-11 text-[13px] whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-[1px] ${
               activeTab === 'kb'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
+            <BookOpen className="w-4 h-4" strokeWidth={1.6} />
             <span>AI Training Data ({data.knowledgeBase.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('works')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
+            className={`relative flex items-center gap-1.5 h-11 text-[13px] whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-[1px] ${
               activeTab === 'works'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
             }`}
           >
-            <Film className="w-3.5 h-3.5" />
+            <Film className="w-4 h-4" strokeWidth={1.6} />
             <span>Media Library ({data.publishedWorks.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('groupWorks')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
+            className={`relative flex items-center gap-1.5 h-11 text-[13px] whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-[1px] ${
               activeTab === 'groupWorks'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
             }`}
           >
-            <Network className="w-3.5 h-3.5" />
+            <Network className="w-4 h-4" strokeWidth={1.6} />
             <span>ผลงานกลุ่มงาน ({(data.groupWorks || []).length})</span>
           </button>
           <button
             onClick={() => setActiveTab('clips')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
-                  activeTab === 'clips'
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                }`}
-              >
-                <Film className="w-3.5 h-3.5" />
-                <span>คลิปวิดีโอ ({data.viralClips.length})</span>
-              </button>
-          <button
-            onClick={() => setActiveTab('timeline')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
-              activeTab === 'timeline'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+            className={`relative flex items-center gap-1.5 h-11 text-[13px] whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-[1px] ${
+              activeTab === 'clips'
+                ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
             }`}
           >
-            <Clock className="w-3.5 h-3.5" />
+            <Film className="w-4 h-4" strokeWidth={1.6} />
+            <span>คลิปวิดีโอ ({data.viralClips.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('timeline')}
+            className={`relative flex items-center gap-1.5 h-11 text-[13px] whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-[1px] ${
+              activeTab === 'timeline'
+                ? 'border-[var(--accent-blue)] text-[var(--text-heading)] font-medium'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
+            }`}
+          >
+            <Clock className="w-4 h-4" strokeWidth={1.6} />
             <span>ไทม์ไลน์อาคาร สตง. ({data.incidentTimeline.length})</span>
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-[var(--surface-bg)]">
           {/* TAB: EXECUTIVE SUMMARIES & ANALYTICS DASHBOARD */}
           {activeTab === 'summaries' && (
             <div className="space-y-6 text-left animate-fadeIn">
               {/* Export Toast Notice */}
               {exportNotice && (
-                <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs shadow-lg animate-fadeIn">
-                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="flex items-center gap-2 p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] text-[#15803D] dark:text-[#4ADE80] text-xs animate-fadeIn">
+                  <CheckCircle className="w-4 h-4 text-[#15803D] dark:text-[#4ADE80] shrink-0" />
                   <span className="font-semibold">{exportNotice}</span>
                 </div>
               )}
 
               {/* Dashboard Header Bar */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-[#071946] via-[#05143b] to-[#040e28] border border-cyan-500/40 shadow-[0_8px_30px_rgba(2,10,31,0.8)]">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)]">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <div className="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.4)]">
+                    <div className="w-8 h-8 rounded-[8px] bg-[var(--accent-blue)]/20 border border-[var(--border-default)] flex items-center justify-center text-white">
                       <BarChart3 className="w-4 h-4" />
                     </div>
-                    <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <h3 className="text-base sm:text-lg font-medium text-[var(--text-heading)] flex items-center gap-2">
                       <span>แดชบอร์ดสรุปภาพรวมและสถิติ (Executive Summaries)</span>
                     </h3>
                   </div>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-[var(--text-body)]">
                     รายงานความเคลื่อนไหวผู้เข้าชม (Visitors Traffic), สถิติการแชร์ข่าวสาร (News Shares), คลังสื่อดิจิทัล และสถานะระบบ 24 ชม.
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   {/* Period Filter Buttons */}
-                  <div className="flex items-center bg-[#03091e] border border-cyan-500/30 p-1 rounded-xl">
+                  <div className="flex items-center bg-[var(--surface-alt)] border border-[var(--border-default)] p-1 rounded-[8px]">
                     <button
                       onClick={() => {
                         playDigitalSound('blip');
                         setTimeframe('today');
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                      className={`px-2.5 py-1 rounded-[4px] text-xs font-medium transition-all ${
                         timeframe === 'today'
-                          ? 'bg-cyan-500 text-slate-950 font-bold'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
+                          ? 'bg-[var(--accent-blue)] text-white font-medium'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
+                      } `}
                     >
                       วันนี้
                     </button>
@@ -1846,11 +1836,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         playDigitalSound('blip');
                         setTimeframe('7days');
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                      className={`px-2.5 py-1 rounded-[4px] text-xs font-medium transition-all ${
                         timeframe === '7days'
-                          ? 'bg-cyan-500 text-slate-950 font-bold'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
+                          ? 'bg-[var(--accent-blue)] text-white font-medium'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
+                      } `}
                     >
                       7 วันล่าสุด
                     </button>
@@ -1859,11 +1849,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         playDigitalSound('blip');
                         setTimeframe('30days');
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                      className={`px-2.5 py-1 rounded-[4px] text-xs font-medium transition-all ${
                         timeframe === '30days'
-                          ? 'bg-cyan-500 text-slate-950 font-bold'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
+                          ? 'bg-[var(--accent-blue)] text-white font-medium'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
+                      } `}
                     >
                       30 วัน
                     </button>
@@ -1872,11 +1862,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         playDigitalSound('blip');
                         setTimeframe('all');
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                      className={`px-2.5 py-1 rounded-[4px] text-xs font-medium transition-all ${
                         timeframe === 'all'
-                          ? 'bg-cyan-500 text-slate-950 font-bold'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
+                          ? 'bg-[var(--accent-blue)] text-white font-medium'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
+                      } `}
                     >
                       ทั้งหมด
                     </button>
@@ -1886,11 +1876,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <button
                     onClick={handleRefreshAnalytics}
                     disabled={isRefreshingStats}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs font-medium transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/20 text-[var(--accent-blue)] border border-[var(--border-default)] text-xs font-medium transition-colors"
                     title="รีเฟรชข้อมูลสถิติ"
                   >
                     <RefreshCw
-                      className={`w-3.5 h-3.5 ${isRefreshingStats ? 'animate-spin text-cyan-400' : ''}`}
+                      className={`w-3.5 h-3.5 ${isRefreshingStats ? 'animate-spin text-[var(--accent-blue)]' : ''} `}
                     />
                     <span>รีเฟรช</span>
                   </button>
@@ -1898,7 +1888,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {/* Export CSV Button */}
                   <button
                     onClick={handleExportReport}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold text-xs shadow-md shadow-emerald-500/20 transition-all active:scale-95"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#16A34A] hover:bg-[#15803D] text-white font-medium text-xs transition-all active:scale-95"
                     title="ส่งออกรายงานเป็นไฟล์ CSV"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -1910,119 +1900,119 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {/* 4 Core KPI Summary Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* 1. Total Visitors */}
-                <div className="p-4 rounded-2xl bg-gradient-to-b from-[#091b48]/90 to-[#040e28]/95 border border-cyan-400/40 shadow-lg space-y-2 relative overflow-hidden group">
+                <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2 relative overflow-hidden group">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-300">
+                    <span className="text-xs font-semibold text-[var(--text-body)]">
                       ผู้เข้าชมเว็บไซต์รวม
                     </span>
-                    <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-[8px] bg-[var(--accent-blue)]/20 text-white flex items-center justify-center">
                       <Users className="w-4 h-4" />
                     </div>
                   </div>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-white font-mono tracking-tight">
+                    <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
                       {analyticsData.totalVisitors.toLocaleString()}
                     </span>
-                    <span className="text-xs text-emerald-400 font-semibold flex items-center gap-0.5">
+                    <span className="text-xs text-[#15803D] dark:text-[#4ADE80] font-semibold flex items-center gap-0.5">
                       <TrendingUp className="w-3 h-3" />
                       +{analyticsData.visitorGrowthPct}%
                     </span>
                   </div>
-                  <div className="pt-2 border-t border-cyan-500/20 flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
                     <span>วันนี้: +{analyticsData.todayVisitors.toLocaleString()} ครั้ง</span>
-                    <span className="text-cyan-400/80 font-mono">
+                    <span className="text-[var(--accent-blue)]/80 font-mono">
                       เฉลี่ย {analyticsData.avgEngagementTime}
                     </span>
                   </div>
                 </div>
 
                 {/* 2. Total Shares */}
-                <div className="p-4 rounded-2xl bg-gradient-to-b from-[#082242]/90 to-[#040e28]/95 border border-emerald-400/40 shadow-lg space-y-2 relative overflow-hidden group">
+                <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2 relative overflow-hidden group">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-300">
+                    <span className="text-xs font-semibold text-[var(--text-body)]">
                       ยอดการแชร์ข่าวสารรวม
                     </span>
-                    <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] flex items-center justify-center">
                       <Share2 className="w-4 h-4" />
                     </div>
                   </div>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-white font-mono tracking-tight">
+                    <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
                       {analyticsData.totalShares.toLocaleString()}
                     </span>
-                    <span className="text-xs text-emerald-400 font-semibold flex items-center gap-0.5">
+                    <span className="text-xs text-[#15803D] dark:text-[#4ADE80] font-semibold flex items-center gap-0.5">
                       <TrendingUp className="w-3 h-3" />
                       +{analyticsData.shareGrowthPct}%
                     </span>
                   </div>
-                  <div className="pt-2 border-t border-emerald-500/20 flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
                     <span>วันนี้: +{analyticsData.todayShares.toLocaleString()} ครั้ง</span>
-                    <span className="text-emerald-400/80 font-mono">LINE สูงสุด 45%</span>
+                    <span className="text-[#15803D] dark:text-[#4ADE80]/80 font-mono">LINE สูงสุด 45%</span>
                   </div>
                 </div>
 
                 {/* 3. Total Content Items in System */}
-                <div className="p-4 rounded-2xl bg-gradient-to-b from-[#091b48]/90 to-[#040e28]/95 border border-amber-400/40 shadow-lg space-y-2 relative overflow-hidden group">
+                <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2 relative overflow-hidden group">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-300">
+                    <span className="text-xs font-semibold text-[var(--text-body)]">
                       คลังข้อมูลและสื่อทั้งหมด
                     </span>
-                    <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-[8px] bg-[var(--accent-blue)]/20 text-white flex items-center justify-center">
                       <Layers className="w-4 h-4" />
                     </div>
                   </div>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold text-white font-mono tracking-tight">
+                    <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
                       {storiesList.length +
                         data.knowledgeBase.length +
                         data.publishedWorks.length +
                         data.viralClips.length +
                         data.incidentTimeline.length}
                     </span>
-                    <span className="text-[11px] text-amber-300 font-medium">รายการในระบบ</span>
+                    <span className="text-[11px] text-[#B45309] dark:text-[#FBBF24] font-medium">รายการในระบบ</span>
                   </div>
-                  <div className="pt-2 border-t border-amber-500/20 flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
                     <span>
                       Hero: {storiesList.length} · สื่อ: {data.publishedWorks.length}
                     </span>
-                    <span className="text-amber-400/80">คลิป: {data.viralClips.length}</span>
+                    <span className="text-[#B45309] dark:text-[#FBBF24]/80">คลิป: {data.viralClips.length}</span>
                   </div>
                 </div>
 
                 {/* 4. Cloud & AI System Status */}
-                <div className="p-4 rounded-2xl bg-gradient-to-b from-[#091b48]/90 to-[#040e28]/95 border border-indigo-400/40 shadow-lg space-y-2 relative overflow-hidden group">
+                <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2 relative overflow-hidden group">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-300">
+                    <span className="text-xs font-semibold text-[var(--text-body)]">
                       Cloud Firestore & AI สตง.
                     </span>
-                    <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] text-[var(--accent-blue)] flex items-center justify-center">
                       <Database className="w-4 h-4" />
                     </div>
                   </div>
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                        <span className="text-xs font-bold text-white">
+                        <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
+                        <span className="text-xs font-medium text-[var(--text-heading)]">
                           คลาวด์ออนไลน์ 24 ชม.
                         </span>
                       </div>
-                      <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
+                      <span className="text-xs text-[var(--text-secondary)] font-mono block mt-0.5">
                         AI Grounding: {data.knowledgeBase.length} หมวดความรู้
                       </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-mono border border-emerald-500/40">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] text-xs font-mono border border-[var(--border-default)]">
                       ONLINE
                     </span>
                   </div>
-                  <div className="pt-2 border-t border-indigo-500/20 flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="text-emerald-400 flex items-center gap-1">
+                  <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                    <span className="text-[#15803D] dark:text-[#4ADE80] flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3" />
                       ความปลอดภัย 24/7
                     </span>
                     <button
                       onClick={() => setActiveTab('chatbot')}
-                      className="text-cyan-400 hover:underline text-[11px]"
+                      className="text-[var(--accent-blue)] hover:underline text-[11px]"
                     >
                       ตั้งค่า AI →
                     </button>
@@ -2033,14 +2023,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {/* Two Column Section: Traffic Chart & Share Distribution */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Left 7 Cols: 7-Day Traffic & Share Interactive Chart */}
-                <div className="lg:col-span-7 p-5 rounded-2xl bg-[#061539] border border-cyan-500/30 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyan-500/20 pb-3">
+                <div className="lg:col-span-7 p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
                     <div>
-                      <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                        <Activity className="w-4 h-4 text-cyan-400" />
+                      <h4 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                        <Activity className="w-4 h-4 text-[var(--accent-blue)]" />
                         <span>แนวโน้มผู้เข้าชมและการแชร์ 7 วันล่าสุด (Traffic & Shares)</span>
                       </h4>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                         เปรียบเทียบสถิติผู้เข้าชมรายวัน (สีฟ้า) กับยอดการแชร์ข่าวสาร (สีเขียว)
                       </p>
                     </div>
@@ -2048,19 +2038,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {/* Legend */}
                     <div className="flex items-center gap-3 text-[11px]">
                       <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded bg-cyan-400" />
-                        <span className="text-slate-300">ผู้เข้าชม (Visitors)</span>
+                        <span className="w-2.5 h-2.5 rounded bg-[var(--accent-blue)]" />
+                        <span className="text-[var(--text-body)]">ผู้เข้าชม (Visitors)</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded bg-emerald-400" />
-                        <span className="text-slate-300">การแชร์ (Shares)</span>
+                        <span className="w-2.5 h-2.5 rounded bg-[#16A34A]" />
+                        <span className="text-[var(--text-body)]">การแชร์ (Shares)</span>
                       </div>
                     </div>
                   </div>
 
                   {/* SVG Multi-Bar Visualization */}
                   <div className="space-y-3 pt-2">
-                    <div className="grid grid-cols-7 gap-2 items-end h-44 px-2 pt-6 pb-2 bg-[#030c26]/80 rounded-xl border border-cyan-500/20">
+                    <div className="grid grid-cols-7 gap-2 items-end h-44 px-2 pt-6 pb-2 bg-[var(--surface-alt)] rounded-[8px] border border-[var(--border-default)]">
                       {analyticsData.dailyTrends.map((d, i) => {
                         const maxVal = 3200;
                         const visHeightPct = Math.min(100, Math.round((d.visitors / maxVal) * 100));
@@ -2072,10 +2062,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             className="flex flex-col items-center justify-end h-full group relative cursor-pointer"
                           >
                             {/* Hover Tooltip */}
-                            <div className="absolute -top-10 left-1/2 -translate-x-1/2 hidden group-hover:flex flex-col items-center bg-[#040e2b] border border-cyan-400 px-2 py-1 rounded shadow-xl text-[10px] z-30 whitespace-nowrap pointer-events-none">
-                              <span className="text-white font-bold">{d.label}</span>
-                              <span className="text-cyan-300">ผู้เข้าชม: {d.visitors.toLocaleString()}</span>
-                              <span className="text-emerald-300">แชร์: {d.shares.toLocaleString()}</span>
+                            <div className="absolute -top-10 left-1/2 -translate-x-1/2 hidden group-hover:flex flex-col items-center bg-[#040e2b] border border-[var(--border-default)] px-2 py-1 rounded text-xs z-30 whitespace-nowrap pointer-events-none">
+                              <span className="text-[var(--text-heading)] font-medium">{d.label}</span>
+                              <span className="text-[var(--accent-blue)]">ผู้เข้าชม: {d.visitors.toLocaleString()}</span>
+                              <span className="text-[#15803D] dark:text-[#4ADE80]">แชร์: {d.shares.toLocaleString()}</span>
                             </div>
 
                             {/* Dual Bars Container */}
@@ -2083,17 +2073,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {/* Visitor Bar */}
                               <div
                                 style={{ height: `${visHeightPct}%` }}
-                                className="w-2.5 sm:w-3.5 bg-gradient-to-t from-cyan-600 to-cyan-400 rounded-t transition-all group-hover:brightness-125"
+                                className="w-2.5 sm:w-3.5 bg-[var(--accent-blue)] rounded-t transition-all group-hover:brightness-125"
                               />
                               {/* Share Bar */}
                               <div
                                 style={{ height: `${shareHeightPct}%` }}
-                                className="w-2.5 sm:w-3.5 bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t transition-all group-hover:brightness-125"
+                                className="w-2.5 sm:w-3.5 bg-[#16A34A] hover:bg-[#15803D] rounded-t transition-all group-hover:brightness-125"
                               />
                             </div>
 
                             {/* Date Label */}
-                            <span className="text-[10px] text-slate-400 font-mono mt-2 truncate w-full text-center">
+                            <span className="text-xs text-[var(--text-secondary)] font-mono mt-2 truncate w-full text-center">
                               {d.label}
                             </span>
                           </div>
@@ -2102,19 +2092,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 pt-2 text-center text-xs">
-                      <div className="p-2 rounded-xl bg-[#030c26] border border-cyan-500/20">
-                        <span className="text-[10px] text-slate-400 block">อัตราการมีส่วนร่วม</span>
-                        <span className="text-sm font-bold text-white font-mono">78.4%</span>
+                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
+                        <span className="text-xs text-[var(--text-secondary)] block">อัตราการมีส่วนร่วม</span>
+                        <span className="text-sm font-medium text-[var(--text-heading)] font-mono">78.4%</span>
                       </div>
-                      <div className="p-2 rounded-xl bg-[#030c26] border border-cyan-500/20">
-                        <span className="text-[10px] text-slate-400 block">ระยะเวลาในเว็บเฉลี่ย</span>
-                        <span className="text-sm font-bold text-cyan-300 font-mono">
+                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
+                        <span className="text-xs text-[var(--text-secondary)] block">ระยะเวลาในเว็บเฉลี่ย</span>
+                        <span className="text-sm font-medium text-[var(--accent-blue)] font-mono">
                           {analyticsData.avgEngagementTime}
                         </span>
                       </div>
-                      <div className="p-2 rounded-xl bg-[#030c26] border border-cyan-500/20">
-                        <span className="text-[10px] text-slate-400 block">Bounce Rate</span>
-                        <span className="text-sm font-bold text-slate-300 font-mono">
+                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
+                        <span className="text-xs text-[var(--text-secondary)] block">Bounce Rate</span>
+                        <span className="text-sm font-medium text-[var(--text-body)] font-mono">
                           {analyticsData.bounceRatePct}%
                         </span>
                       </div>
@@ -2123,13 +2113,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 {/* Right 5 Cols: Share Platform Distribution & Devices */}
-                <div className="lg:col-span-5 p-5 rounded-2xl bg-[#061539] border border-cyan-500/30 space-y-4">
-                  <div className="border-b border-cyan-500/20 pb-3">
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <PieChart className="w-4 h-4 text-emerald-400" />
+                <div className="lg:col-span-5 p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
+                  <div className="border-b border-[var(--border-default)] pb-3">
+                    <h4 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                      <PieChart className="w-4 h-4 text-[#15803D] dark:text-[#4ADE80]" />
                       <span>สัดส่วนช่องทางการแชร์ข่าว (Share Distribution)</span>
                     </h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                       แยกตามแอปพลิเคชันที่ประชาชนส่งต่อข้อมูล
                     </p>
                   </div>
@@ -2139,16 +2129,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {/* LINE */}
                     <div>
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-emerald-400 flex items-center gap-1.5">
+                        <span className="font-semibold text-[#15803D] dark:text-[#4ADE80] flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-[#06c755]" />
                           LINE Official & Groups
                         </span>
-                        <span className="font-mono text-white">
+                        <span className="font-mono text-[var(--text-heading)]">
                           {analyticsData.platformShares.line.toLocaleString()} ครั้ง (
                           {Math.round((analyticsData.platformShares.line / analyticsData.totalShares) * 100)}%)
                         </span>
                       </div>
-                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-[var(--surface-alt)] rounded-full overflow-hidden">
                         <div
                           className="h-full bg-[#06c755] rounded-full"
                           style={{
@@ -2161,16 +2151,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {/* Facebook */}
                     <div>
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-blue-400 flex items-center gap-1.5">
+                        <span className="font-semibold text-[var(--accent-blue)] flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-[#1877f2]" />
                           Facebook News Feed
                         </span>
-                        <span className="font-mono text-white">
+                        <span className="font-mono text-[var(--text-heading)]">
                           {analyticsData.platformShares.facebook.toLocaleString()} ครั้ง (
                           {Math.round((analyticsData.platformShares.facebook / analyticsData.totalShares) * 100)}%)
                         </span>
                       </div>
-                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-[var(--surface-alt)] rounded-full overflow-hidden">
                         <div
                           className="h-full bg-[#1877f2] rounded-full"
                           style={{
@@ -2183,16 +2173,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {/* X (Twitter) */}
                     <div>
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-slate-300 flex items-center gap-1.5">
+                        <span className="font-semibold text-[var(--text-body)] flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-slate-400" />
                           X (Twitter)
                         </span>
-                        <span className="font-mono text-white">
+                        <span className="font-mono text-[var(--text-heading)]">
                           {analyticsData.platformShares.twitter.toLocaleString()} ครั้ง (
                           {Math.round((analyticsData.platformShares.twitter / analyticsData.totalShares) * 100)}%)
                         </span>
                       </div>
-                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-[var(--surface-alt)] rounded-full overflow-hidden">
                         <div
                           className="h-full bg-slate-400 rounded-full"
                           style={{
@@ -2205,18 +2195,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {/* Copy Link */}
                     <div>
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-cyan-300 flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-cyan-400" />
+                        <span className="font-semibold text-[var(--accent-blue)] flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-[var(--accent-blue)]" />
                           คัดลอกลิงก์ตรง (Direct Link)
                         </span>
-                        <span className="font-mono text-white">
+                        <span className="font-mono text-[var(--text-heading)]">
                           {analyticsData.platformShares.copy_link.toLocaleString()} ครั้ง (
                           {Math.round((analyticsData.platformShares.copy_link / analyticsData.totalShares) * 100)}%)
                         </span>
                       </div>
-                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-[var(--surface-alt)] rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-cyan-400 rounded-full"
+                          className="h-full bg-[var(--accent-blue)] rounded-full"
                           style={{
                             width: `${Math.round((analyticsData.platformShares.copy_link / analyticsData.totalShares) * 100)}%`,
                           }}
@@ -2226,36 +2216,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   {/* Device breakdown & Peak hours */}
-                  <div className="pt-3 border-t border-cyan-500/20 space-y-2">
-                    <span className="text-[11px] font-semibold text-slate-300 block">
+                  <div className="pt-3 border-t border-[var(--border-default)] space-y-2">
+                    <span className="text-[11px] font-semibold text-[var(--text-body)] block">
                       อุปกรณ์ที่ประชาชนเข้าใช้งาน (Device Types):
                     </span>
                     <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                      <div className="p-2 rounded-xl bg-[#030c26] border border-cyan-500/20">
-                        <Smartphone className="w-3.5 h-3.5 text-cyan-400 mx-auto mb-0.5" />
-                        <span className="text-[10px] text-slate-400 block">สมาร์ตโฟน</span>
-                        <span className="font-bold text-white font-mono">
+                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
+                        <Smartphone className="w-3.5 h-3.5 text-[var(--accent-blue)] mx-auto mb-0.5" />
+                        <span className="text-xs text-[var(--text-secondary)] block">สมาร์ตโฟน</span>
+                        <span className="font-medium text-[var(--text-heading)] font-mono">
                           {analyticsData.deviceBreakdown.mobile}%
                         </span>
                       </div>
-                      <div className="p-2 rounded-xl bg-[#030c26] border border-cyan-500/20">
-                        <Laptop className="w-3.5 h-3.5 text-blue-400 mx-auto mb-0.5" />
-                        <span className="text-[10px] text-slate-400 block">คอมพิวเตอร์</span>
-                        <span className="font-bold text-white font-mono">
+                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
+                        <Laptop className="w-3.5 h-3.5 text-[var(--accent-blue)] mx-auto mb-0.5" />
+                        <span className="text-xs text-[var(--text-secondary)] block">คอมพิวเตอร์</span>
+                        <span className="font-medium text-[var(--text-heading)] font-mono">
                           {analyticsData.deviceBreakdown.desktop}%
                         </span>
                       </div>
-                      <div className="p-2 rounded-xl bg-[#030c26] border border-cyan-500/20">
-                        <Globe className="w-3.5 h-3.5 text-amber-400 mx-auto mb-0.5" />
-                        <span className="text-[10px] text-slate-400 block">แท็บเล็ต</span>
-                        <span className="font-bold text-white font-mono">
+                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
+                        <Globe className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24] mx-auto mb-0.5" />
+                        <span className="text-xs text-[var(--text-secondary)] block">แท็บเล็ต</span>
+                        <span className="font-medium text-[var(--text-heading)] font-mono">
                           {analyticsData.deviceBreakdown.tablet}%
                         </span>
                       </div>
                     </div>
-                    <div className="text-[10px] text-slate-400 pt-1 flex items-center justify-between">
+                    <div className="text-xs text-[var(--text-secondary)] pt-1 flex items-center justify-between">
                       <span>ช่วงเวลาใช้งานสูงสุด:</span>
-                      <span className="text-cyan-400 font-mono font-semibold">
+                      <span className="text-[var(--accent-blue)] font-mono font-semibold">
                         09:00-11:30 น. & 13:30-15:30 น.
                       </span>
                     </div>
@@ -2264,18 +2254,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {/* Top Shared News & Media Content Table */}
-              <div className="p-5 rounded-2xl bg-[#061539] border border-cyan-500/30 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyan-500/20 pb-3">
+              <div className="p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
                   <div>
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-emerald-400" />
+                    <h4 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-[#15803D] dark:text-[#4ADE80]" />
                       <span>อันดับข่าวและสื่อที่ถูกแชร์มากที่สุด (Top Shared News & Media Content)</span>
                     </h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                       แสดงรายการข่าวที่มีประชาชนส่งต่อและมีปฏิสัมพันธ์สูงสุด พร้อมปุ่มทดสอบแชร์
                     </p>
                   </div>
-                  <span className="text-[10px] font-mono text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 px-2 py-0.5 rounded">
+                  <span className="text-xs font-mono text-white bg-[var(--accent-blue)]/10 border border-[var(--border-default)] px-2 py-0.5 rounded">
                     REALTIME TRACKING
                   </span>
                 </div>
@@ -2283,7 +2273,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-cyan-500/20 text-slate-400 text-[11px] font-semibold">
+                      <tr className="border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[11px] font-semibold">
                         <th className="py-2.5 px-3">#</th>
                         <th className="py-2.5 px-3">ชื่อข่าว / สื่อประชาสัมพันธ์</th>
                         <th className="py-2.5 px-3">หมวดหมู่</th>
@@ -2297,31 +2287,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {analyticsData.topSharedItems.map((item, idx) => (
                         <tr
                           key={item.id}
-                          className="hover:bg-cyan-500/5 transition-colors group"
+                          className="hover:bg-[var(--accent-blue-hover)]/5 transition-colors group"
                         >
-                          <td className="py-3 px-3 font-mono font-bold text-cyan-400">
+                          <td className="py-3 px-3 font-mono font-medium text-[var(--accent-blue)]">
                             {idx === 0 ? '🥇 1' : idx === 1 ? '🥈 2' : idx === 2 ? '🥉 3' : `${idx + 1}`}
                           </td>
                           <td className="py-3 px-3 max-w-xs">
-                            <span className="font-semibold text-white group-hover:text-cyan-200 transition-colors line-clamp-1">
+                            <span className="font-semibold text-[var(--text-heading)] group-hover:text-[var(--accent-blue)] transition-colors line-clamp-1">
                               {item.title}
                             </span>
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap">
-                            <span className="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                            <span className="text-xs px-2 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--accent-blue)] border border-[var(--border-default)]">
                               {item.category}
                             </span>
                           </td>
-                          <td className="py-3 px-3 text-center font-mono text-slate-300">
+                          <td className="py-3 px-3 text-center font-mono text-[var(--text-body)]">
                             {item.views}
                           </td>
                           <td className="py-3 px-3 text-center">
-                            <span className="inline-flex items-center gap-1 font-mono font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded">
+                            <span className="inline-flex items-center gap-1 font-mono font-medium text-[#15803D] dark:text-[#4ADE80] bg-[var(--surface-alt)] border border-[var(--border-default)] px-2 py-0.5 rounded">
                               <Share2 className="w-3 h-3" />
                               {item.shares.toLocaleString()}
                             </span>
                           </td>
-                          <td className="py-3 px-3 text-[11px] text-slate-400 whitespace-nowrap">
+                          <td className="py-3 px-3 text-[11px] text-[var(--text-secondary)] whitespace-nowrap">
                             {item.lastShared}
                           </td>
                           <td className="py-3 px-3 text-right whitespace-nowrap">
@@ -2336,10 +2326,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   linkUrl: typeof window !== 'undefined' ? `${window.location.origin}/#${item.id}` : '',
                                 });
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/40 text-[11px] font-medium transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[var(--accent-blue)]/20 hover:bg-[var(--accent-blue-hover)]/30 text-white border border-[var(--border-default)] text-[11px] font-medium transition-colors cursor-pointer"
                               title="ทดสอบแชร์ข่าวนี้"
                             >
-                              <Share2 className="w-3 h-3 text-cyan-400" />
+                              <Share2 className="w-3 h-3 text-[var(--accent-blue)]" />
                               <span>แชร์ต่อ</span>
                             </button>
                           </td>
@@ -2351,12 +2341,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {/* Central Quick Jump Hub */}
-              <div className="p-5 rounded-2xl bg-gradient-to-r from-[#071946] to-[#040e28] border border-cyan-500/30 space-y-3">
-                <h4 className="text-xs font-bold text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-cyan-400" />
+              <div className="p-5 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-3">
+                <h4 className="text-xs font-medium text-[var(--text-heading)] flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[var(--accent-blue)]" />
                   <span>ทางลัดศูนย์บัญชาการข้อมูล สตง. (Quick Action Hub)</span>
                 </h4>
-                <p className="text-[11px] text-slate-300">
+                <p className="text-[11px] text-[var(--text-body)]">
                   คลิกเพื่อเข้าสู่หน้าจัดการเนื้อหาและตั้งค่าส่วนต่างๆ ได้อย่างรวดเร็ว
                 </p>
 
@@ -2366,11 +2356,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       playDigitalSound('select');
                       setActiveTab('stories');
                     }}
-                    className="p-3 rounded-xl bg-[#030c26] hover:bg-cyan-500/20 border border-cyan-500/30 text-left transition-all hover:scale-[1.02]"
+                    className="p-3 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/20 border border-[var(--border-default)] text-left transition-all hover:scale-[1.02]"
                   >
-                    <Radio className="w-4 h-4 text-cyan-400 mb-1" />
-                    <span className="text-xs font-bold text-white block">ภาพข่าว Hero</span>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <Radio className="w-4 h-4 text-[var(--accent-blue)] mb-1" />
+                    <span className="text-xs font-medium text-[var(--text-heading)] block">ภาพข่าว Hero</span>
+                    <span className="text-xs text-[var(--text-secondary)] font-mono">
                       {storiesList.length}/10 เรื่อง
                     </span>
                   </button>
@@ -2380,11 +2370,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       playDigitalSound('select');
                       setActiveTab('works');
                     }}
-                    className="p-3 rounded-xl bg-[#030c26] hover:bg-cyan-500/20 border border-cyan-500/30 text-left transition-all hover:scale-[1.02]"
+                    className="p-3 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/20 border border-[var(--border-default)] text-left transition-all hover:scale-[1.02]"
                   >
-                    <Film className="w-4 h-4 text-amber-400 mb-1" />
-                    <span className="text-xs font-bold text-white block">คลังสื่อดิจิทัล</span>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <Film className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24] mb-1" />
+                    <span className="text-xs font-medium text-[var(--text-heading)] block">คลังสื่อดิจิทัล</span>
+                    <span className="text-xs text-[var(--text-secondary)] font-mono">
                       {data.publishedWorks.length} ผลงาน
                     </span>
                   </button>
@@ -2394,11 +2384,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       playDigitalSound('select');
                       setActiveTab('clips');
                     }}
-                    className="p-3 rounded-xl bg-[#030c26] hover:bg-cyan-500/20 border border-cyan-500/30 text-left transition-all hover:scale-[1.02]"
+                    className="p-3 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/20 border border-[var(--border-default)] text-left transition-all hover:scale-[1.02]"
                   >
-                    <Film className="w-4 h-4 text-rose-400 mb-1" />
-                    <span className="text-xs font-bold text-white block">คลิปไวรัล</span>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <Film className="w-4 h-4 text-[#DC2626] dark:text-[#F87171] mb-1" />
+                    <span className="text-xs font-medium text-[var(--text-heading)] block">คลิปไวรัล</span>
+                    <span className="text-xs text-[var(--text-secondary)] font-mono">
                       {data.viralClips.length} รายการ
                     </span>
                   </button>
@@ -2408,11 +2398,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       playDigitalSound('select');
                       setActiveTab('timeline');
                     }}
-                    className="p-3 rounded-xl bg-[#030c26] hover:bg-cyan-500/20 border border-cyan-500/30 text-left transition-all hover:scale-[1.02]"
+                    className="p-3 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/20 border border-[var(--border-default)] text-left transition-all hover:scale-[1.02]"
                   >
-                    <Clock className="w-4 h-4 text-cyan-400 mb-1" />
-                    <span className="text-xs font-bold text-white block">ไทม์ไลน์อาคาร</span>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <Clock className="w-4 h-4 text-[var(--accent-blue)] mb-1" />
+                    <span className="text-xs font-medium text-[var(--text-heading)] block">ไทม์ไลน์อาคาร</span>
+                    <span className="text-xs text-[var(--text-secondary)] font-mono">
                       {data.incidentTimeline.length} จุดบันทึก
                     </span>
                   </button>
@@ -2422,11 +2412,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       playDigitalSound('select');
                       setActiveTab('kb');
                     }}
-                    className="p-3 rounded-xl bg-[#030c26] hover:bg-cyan-500/20 border border-cyan-500/30 text-left transition-all hover:scale-[1.02]"
+                    className="p-3 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/20 border border-[var(--border-default)] text-left transition-all hover:scale-[1.02]"
                   >
-                    <BookOpen className="w-4 h-4 text-indigo-400 mb-1" />
-                    <span className="text-xs font-bold text-white block">AI Training Data</span>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <BookOpen className="w-4 h-4 text-[var(--accent-blue)] mb-1" />
+                    <span className="text-xs font-medium text-[var(--text-heading)] block">AI Training Data</span>
+                    <span className="text-xs text-[var(--text-secondary)] font-mono">
                       {data.knowledgeBase.length} หัวข้อ
                     </span>
                   </button>
@@ -2436,14 +2426,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       playDigitalSound('select');
                       setActiveTab('chatbot');
                     }}
-                    className="p-3 rounded-xl bg-[#030c26] hover:bg-cyan-500/20 border border-cyan-500/30 text-left transition-all hover:scale-[1.02]"
+                    className="p-3 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/20 border border-[var(--border-default)] text-left transition-all hover:scale-[1.02]"
                   >
-                    <Bot className="w-4 h-4 text-cyan-400 mb-1" />
-                    <span className="text-xs font-bold text-white block">AI Chatbot</span>
+                    <Bot className="w-4 h-4 text-[var(--accent-blue)] mb-1" />
+                    <span className="text-xs font-medium text-[var(--text-heading)] block">AI Chatbot</span>
                     <span
-                      className={`text-[10px] font-mono ${
-                        chatbotSettings.enabled ? 'text-emerald-400 font-bold' : 'text-rose-400'
-                      }`}
+                      className={`text-xs font-mono ${
+                        chatbotSettings.enabled ? 'text-[#15803D] dark:text-[#4ADE80] font-medium' : 'text-[#DC2626] dark:text-[#F87171]'
+                      } `}
                     >
                       {chatbotSettings.enabled ? 'เปิดใช้งาน' : 'ปิด'}
                     </span>
@@ -2489,27 +2479,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {activeTab === 'chatbot' && (
             <div className="space-y-6 text-left animate-fadeIn">
               {/* Header Banner */}
-              <div className="p-5 rounded-2xl bg-gradient-to-r from-[#071d49] via-[#05173f] to-[#040e28] border border-cyan-500/40 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-5 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-cyan-400 via-sky-400 to-blue-600 flex items-center justify-center text-slate-950 shadow-[0_0_20px_rgba(6,182,212,0.5)] shrink-0">
+                  <div className="w-11 h-11 rounded-[8px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] flex items-center justify-center text-white shrink-0">
                     <Bot className="w-6 h-6" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base sm:text-lg font-bold text-white">
+                      <h3 className="text-base sm:text-lg font-medium text-[var(--text-heading)]">
                         จัดการและควบคุม AI Chatbot ประชาสัมพันธ์ (PR - SAI AI Assistant)
                       </h3>
                       <span
-                        className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold border ${
+                        className={`text-xs px-2.5 py-0.5 rounded-full font-mono font-medium border ${
                           chatbotSettings.enabled
-                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-[0_0_10px_rgba(16,185,129,0.3)]'
-                            : 'bg-rose-500/20 text-rose-300 border-rose-500/50'
-                        }`}
+                            ? 'bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] border-[var(--border-default)]'
+                            : 'bg-[var(--surface-alt)] text-[#DC2626] dark:text-[#F87171] border-[var(--border-default)]'
+                        } `}
                       >
                         {chatbotSettings.enabled ? '● ONLINE' : '○ DISABLED'}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300 mt-1">
+                    <p className="text-xs text-[var(--text-body)] mt-1">
                       ตั้งค่าการเปิด/ปิด AI Chatbot บนหน้าเว็บ: เมื่อเปิดใช้งาน จะแสดงผลเป็นไอคอนปุ่มลอยมุมขวาล่าง ผู้ใช้สามารถคลิกเปิดหน้าต่างแชทได้ตามต้องการ
                     </p>
                   </div>
@@ -2519,7 +2509,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <button
                     onClick={handleSaveChatbotSettings}
                     disabled={isSaving}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/30 transition-all active:scale-95 disabled:opacity-50"
+                    className="flex items-center gap-2 px-4 py-2 rounded-[8px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white font-medium text-xs transition-all active:scale-95 disabled:opacity-50"
                   >
                     <Save className="w-4 h-4" />
                     <span>{isSaving ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า Chatbot'}</span>
@@ -2529,16 +2519,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {/* Master Control: Big Toggle & Status Card */}
               <div
-                className={`p-6 rounded-2xl border transition-all duration-300 ${
+                className={`p-6 rounded-[8px] border transition-all duration-300 ${
                   chatbotSettings.enabled
-                    ? 'bg-gradient-to-b from-[#061d40]/90 to-[#041233]/95 border-emerald-400/50 shadow-[0_0_30px_rgba(16,185,129,0.15)]'
-                    : 'bg-gradient-to-b from-[#1b1525]/90 to-[#0c0d1c]/95 border-rose-500/40 shadow-[0_0_30px_rgba(244,63,94,0.1)]'
-                }`}
+                    ? 'bg-[var(--surface-bg)] border-[var(--border-default)]'
+                    : 'bg-[var(--surface-bg)] border-[var(--border-default)]'
+                } `}
               >
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                         สวิตช์หลักควบคุมการแสดงผล (Master Display Switch)
                       </span>
                     </div>
@@ -2547,22 +2537,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div
                         className={`w-4 h-4 rounded-full ${
                           chatbotSettings.enabled
-                            ? 'bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)] animate-pulse'
-                            : 'bg-rose-500'
-                        }`}
+                            ? 'bg-[#16A34A]'
+                            : 'bg-[#DC2626]'
+                        } `}
                       />
-                      <h4 className="text-xl sm:text-2xl font-black text-white">
+                      <h4 className="text-xl sm:text-2xl font-semibold text-[var(--text-heading)]">
                         {chatbotSettings.enabled ? 'เปิดใช้งาน AI Chatbot' : 'ปิดการใช้งาน AI Chatbot'}
                       </h4>
                     </div>
 
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
+                    <p className="text-xs sm:text-sm text-[var(--text-body)] leading-relaxed max-w-2xl">
                       {chatbotSettings.enabled ? (
-                        <span className="text-emerald-300/90">
+                        <span className="text-[#15803D] dark:text-[#4ADE80]/90">
                           ✓ <strong>เปิดใช้งานอยู่:</strong> แสดงผลเป็นไอคอนปุ่มแชท AI ลอยอยู่มุมขวาล่างพร้อมให้บริการ (ยังไม่ต้องเปิดหน้าต่างแชทค้างไว้จนกว่าผู้ใช้จะกดเปิด)
                         </span>
                       ) : (
-                        <span className="text-rose-300/90">
+                        <span className="text-[#DC2626] dark:text-[#F87171]/90">
                           ✕ <strong>ปิดการใช้งานอยู่:</strong> ผู้ใช้งานทั่วไปจะไม่เห็น AI Chatbot เลย (ระบบจะซ่อนไอคอนปุ่มแชทลอยและหน้าต่างสนทนาทั้งหมด 100%)
                         </span>
                       )}
@@ -2574,11 +2564,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => handleToggleChatbot(true)}
-                      className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md active:scale-95 ${
+                      className={`flex items-center justify-center gap-2 px-5 py-3 rounded-[8px] font-medium text-xs sm:text-sm transition-all active:scale-95 ${
                         chatbotSettings.enabled
-                          ? 'bg-emerald-500 text-slate-950 ring-2 ring-emerald-300 shadow-emerald-500/30'
-                          : 'bg-slate-800/80 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                      }`}
+                          ? 'bg-[#16A34A] text-white'
+                          : 'bg-[var(--surface-alt)] hover:bg-[var(--border-default)] text-[#15803D] dark:text-[#4ADE80] border border-[var(--border-default)]'
+                      } `}
                     >
                       <Check className="w-4 h-4" />
                       <span>เปิดใช้งาน (Active)</span>
@@ -2587,11 +2577,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => handleToggleChatbot(false)}
-                      className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md active:scale-95 ${
+                      className={`flex items-center justify-center gap-2 px-5 py-3 rounded-[8px] font-medium text-xs sm:text-sm transition-all active:scale-95 ${
                         !chatbotSettings.enabled
-                          ? 'bg-rose-500 text-white ring-2 ring-rose-300 shadow-rose-500/30'
-                          : 'bg-slate-800/80 hover:bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                      }`}
+                          ? 'bg-[#DC2626] text-white'
+                          : 'bg-[var(--surface-alt)] hover:bg-[var(--border-default)] text-[#DC2626] dark:text-[#F87171] border border-[var(--border-default)]'
+                      } `}
                     >
                       <X className="w-4 h-4" />
                       <span>ปิดการใช้งาน (Disable)</span>
@@ -2603,17 +2593,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {/* Behavior & Customization Options */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 {/* 1. Behavior Options */}
-                <div className="p-5 rounded-2xl bg-[#061539] border border-cyan-500/30 space-y-4">
-                  <div className="flex items-center gap-2 border-b border-cyan-500/20 pb-3">
-                    <Sparkles className="w-4 h-4 text-cyan-400" />
-                    <h4 className="text-sm font-bold text-white">
+                <div className="p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
+                  <div className="flex items-center gap-2 border-b border-[var(--border-default)] pb-3">
+                    <Sparkles className="w-4 h-4 text-[var(--accent-blue)]" />
+                    <h4 className="text-sm font-medium text-[var(--text-heading)]">
                       พฤติกรรมการแสดงผลเมื่อเปิดใช้งาน (Display Behavior)
                     </h4>
                   </div>
 
                   <div className="space-y-3">
                     {/* Auto-Open Option */}
-                    <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#040e28] border border-cyan-500/20 hover:border-cyan-400/40 cursor-pointer transition-colors">
+                    <label className="flex items-start gap-3 p-3.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] hover:border-[var(--border-default)] cursor-pointer transition-colors">
                       <input
                         type="checkbox"
                         checked={chatbotSettings.autoOpen}
@@ -2626,33 +2616,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         className="w-4 h-4 mt-0.5 accent-cyan-400 rounded cursor-pointer shrink-0"
                       />
                       <div className="space-y-0.5">
-                        <span className="text-xs font-bold text-white block">
+                        <span className="text-xs font-medium text-[var(--text-heading)] block">
                           เปิดหน้าต่างแชทขึ้นมาทันทีเมื่อเข้าชมหน้าแรก (Auto-Open on Page Load)
                         </span>
-                        <p className="text-[11px] text-slate-300 leading-relaxed">
+                        <p className="text-[11px] text-[var(--text-body)] leading-relaxed">
                           เมื่อเปิดใช้งาน ตัวหน้าต่างแชทจะเปิดอ้าขึ้นมาทันทีในทุกมุมมอง ไม่ต้องรอให้ผู้ใช้คลิกปุ่มแชท
                         </p>
                       </div>
                     </label>
 
                     {/* Viewport Notice */}
-                    <div className="p-3.5 rounded-xl bg-[#040e28]/70 border border-slate-700/60 space-y-2">
-                      <span className="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
-                        <Smartphone className="w-3.5 h-3.5 text-cyan-400" />
+                    <div className="p-3.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-2">
+                      <span className="text-[11px] font-medium text-[var(--text-body)] flex items-center gap-1.5">
+                        <Smartphone className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
                         <span>การแสดงผลในทุกมุมมอง (All Viewports)</span>
                       </span>
-                      <ul className="text-[11px] text-slate-400 space-y-1 list-disc list-inside">
-                        <li><strong className="text-slate-300">Smartphone / มือถือ:</strong> หน้าต่างปรับสัดส่วนพอดี (+20% กะทัดรัด) ชิดขวาล่าง ไม่บังส่วนสำคัญของหน้าเว็บ</li>
-                        <li><strong className="text-slate-300">Desktop / แท็บเล็ต:</strong> แสดงผลขนาดกว้างขวาง สบายตา ชิดมุมขวาล่าง</li>
-                        <li><strong className="text-slate-300">ผู้ใช้สามารถ:</strong> กดปุ่มย่อ/ปิด (X หรือ Minimize) ได้ตลอดเวลาหากต้องการ</li>
+                      <ul className="text-[11px] text-[var(--text-secondary)] space-y-1 list-disc list-inside">
+                        <li><strong className="text-[var(--text-body)]">Smartphone / มือถือ:</strong> หน้าต่างปรับสัดส่วนพอดี (+20% กะทัดรัด) ชิดขวาล่าง ไม่บังส่วนสำคัญของหน้าเว็บ</li>
+                        <li><strong className="text-[var(--text-body)]">Desktop / แท็บเล็ต:</strong> แสดงผลขนาดกว้างขวาง สบายตา ชิดมุมขวาล่าง</li>
+                        <li><strong className="text-[var(--text-body)]">ผู้ใช้สามารถ:</strong> กดปุ่มย่อ/ปิด (X หรือ Minimize) ได้ตลอดเวลาหากต้องการ</li>
                       </ul>
                     </div>
 
                     {/* Training Data Link */}
-                    <div className="p-3.5 rounded-xl bg-cyan-950/30 border border-cyan-500/30 flex items-center justify-between gap-3">
+                    <div className="p-3.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
-                        <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />
-                        <span className="text-xs text-cyan-200">
+                        <BookOpen className="w-4 h-4 text-[var(--accent-blue)] shrink-0" />
+                        <span className="text-xs text-[var(--accent-blue)]">
                           คลังความรู้ AI Grounding: <strong>{data.knowledgeBase.length} หัวข้อ</strong>
                         </span>
                       </div>
@@ -2662,7 +2652,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           playDigitalSound('select');
                           setActiveTab('kb');
                         }}
-                        className="text-xs text-cyan-400 hover:text-cyan-200 underline underline-offset-2 font-medium"
+                        className="text-xs text-[var(--accent-blue)] hover:text-[var(--accent-blue)] underline underline-offset-2 font-medium"
                       >
                         แก้ไขข้อมูลความรู้ →
                       </button>
@@ -2671,11 +2661,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 {/* 2. Welcome Greeting Customization */}
-                <div className="p-5 rounded-2xl bg-[#061539] border border-cyan-500/30 space-y-4">
-                  <div className="flex items-center justify-between border-b border-cyan-500/20 pb-3">
+                <div className="p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
+                  <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-3">
                     <div className="flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-cyan-400" />
-                      <h4 className="text-sm font-bold text-white">ข้อความต้อนรับของ AI Chatbot (Welcome Greeting)</h4>
+                      <MessageSquare className="w-4 h-4 text-[var(--accent-blue)]" />
+                      <h4 className="text-sm font-medium text-[var(--text-heading)]">ข้อความต้อนรับของ AI Chatbot (Welcome Greeting)</h4>
                     </div>
                     <button
                       type="button"
@@ -2685,14 +2675,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           welcomeMessage: defaultChatbotSettings.welcomeMessage,
                         });
                       }}
-                      className="text-[10px] text-slate-400 hover:text-cyan-300 underline font-mono"
+                      className="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-blue)] underline font-mono"
                     >
                       คืนค่าเริ่มต้น
                     </button>
                   </div>
 
                   <div className="space-y-2">
-                    <label className="block text-xs font-semibold text-slate-300">
+                    <label className="block text-xs font-semibold text-[var(--text-body)]">
                       ข้อความทักทายแรกเมื่อเปิดหน้าต่างแชท:
                     </label>
                     <textarea
@@ -2704,27 +2694,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           welcomeMessage: e.target.value,
                         })
                       }
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#03091e] border border-cyan-500/30 text-white text-xs leading-relaxed focus:outline-none focus:border-cyan-400 resize-none font-sans"
+                      className="w-full px-3 py-2.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] text-[var(--text-heading)] text-xs leading-relaxed focus:outline-none focus:border-[var(--accent-blue)] resize-none font-sans"
                       placeholder="ใส่ข้อความต้อนรับของ AI Chatbot..."
                     />
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-xs text-[var(--text-secondary)]">
                       ข้อความนี้จะแสดงเป็นบอลลูนแรกสุดจากบอทเมื่อผู้ใช้งานเปิดหน้าต่างแชท
                     </p>
                   </div>
 
                   {/* Live Simulation Preview inside Admin */}
-                  <div className="p-3.5 rounded-xl bg-[#040e28] border border-cyan-500/30 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] text-cyan-300 font-mono">
+                  <div className="p-3.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-2">
+                    <div className="flex items-center justify-between text-[11px] text-[var(--accent-blue)] font-mono">
                       <span className="flex items-center gap-1.5">
-                        <Bot className="w-3.5 h-3.5 text-cyan-400" />
+                        <Bot className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
                         ตัวอย่างการแสดงผลข้อความต้อนรับ:
                       </span>
-                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      <span className="text-xs px-1.5 py-0.2 rounded bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] border border-[var(--border-default)]">
                         PREVIEW
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-lg bg-[#061438] border border-cyan-500/20 text-slate-200 text-xs leading-relaxed">
+                    <div className="p-3 rounded-[4px] bg-[#061438] border border-[var(--border-default)] text-[var(--text-body)] text-xs leading-relaxed">
                       {chatbotSettings.welcomeMessage || defaultChatbotSettings.welcomeMessage}
                     </div>
                   </div>
@@ -2737,7 +2727,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   type="button"
                   onClick={handleSaveChatbotSettings}
                   disabled={isSaving}
-                  className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/30 transition-all active:scale-95 disabled:opacity-50"
+                  className="flex items-center gap-2 px-6 py-2.5 rounded-[8px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white font-medium text-xs transition-all active:scale-95 disabled:opacity-50"
                 >
                   <Save className="w-4 h-4" />
                   <span>{isSaving ? 'กำลังบันทึกข้อมูล...' : 'บันทึกการตั้งค่า AI Chatbot'}</span>
@@ -2749,15 +2739,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* TAB 0: HERO STORIES CAROUSEL */}
           {activeTab === 'stories' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#061539] border border-cyan-500/20">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
                 <div>
-                  <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-[var(--text-heading)] flex items-center gap-2">
                     <span>Highlight (ภาพข่าวไฮไลต์ Hero สูงสุด 10 เรื่อง)</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-400/20 text-cyan-300">
+                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-[var(--accent-blue)]/20 text-white">
                       {storiesList.length} / 10 เรื่อง
                     </span>
                   </h3>
-                  <p className="text-xs text-slate-300 mt-0.5">
+                  <p className="text-xs text-[var(--text-body)] mt-0.5">
                     ภาพข่าวไฮไลต์พร้อมข้อความที่แสดงด้านบนสุดของเว็บ สามารถเพิ่ม แก้ไข ลบ และจัดเรียงลำดับได้
                   </p>
                 </div>
@@ -2780,7 +2770,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     });
                   }}
                   disabled={storiesList.length >= 10}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 text-xs font-bold transition-all shadow-md shadow-cyan-500/20"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] disabled:opacity-40 text-white text-xs font-medium transition-all"
                 >
                   <Plus className="w-4 h-4" />
                   <span>เพิ่มภาพข่าว ({storiesList.length}/10)</span>
@@ -2792,9 +2782,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {storiesList.map((story, idx) => (
                   <div
                     key={story.id}
-                    className="p-3.5 rounded-xl bg-[#07173e]/70 border border-cyan-500/20 hover:border-cyan-400/40 transition-colors flex gap-4"
+                    className="p-3.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] hover:border-[var(--border-default)] transition-colors flex gap-4"
                   >
-                    <div className="relative w-28 h-24 rounded-lg overflow-hidden shrink-0 border border-cyan-500/30">
+                    <div className="relative w-28 h-24 rounded-[4px] overflow-hidden shrink-0 border border-[var(--border-default)]">
                       <img
                         src={story.imageUrl}
                         alt={story.title}
@@ -2805,28 +2795,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           target.src = '/assets/images/sai_digital_network_1791693065277.jpg';
                         }}
                       />
-                      <span className="absolute bottom-1 right-1 px-1 rounded bg-black/80 text-[9px] text-cyan-300 font-mono">
+                      <span className="absolute bottom-1 right-1 px-1 rounded bg-black/80 text-xs text-white font-mono">
                         #{idx + 1}
                       </span>
                     </div>
 
                     <div className="flex-1 flex flex-col justify-between">
                       <div>
-                        <div className="flex items-center justify-between text-[11px] text-cyan-300 mb-1">
+                        <div className="flex items-center justify-between text-[11px] text-[var(--accent-blue)] mb-1">
                           <span className="font-semibold">{story.category}</span>
-                          <span className="text-slate-400 text-[10px]">{story.date}</span>
+                          <span className="text-[var(--text-secondary)] text-xs">{story.date}</span>
                         </div>
-                        <h4 className="text-xs font-bold text-white line-clamp-1">
+                        <h4 className="text-xs font-medium text-[var(--text-heading)] line-clamp-1">
                           {story.title}
                         </h4>
-                        <p className="text-[11px] text-slate-300 line-clamp-2 mt-1">
+                        <p className="text-[11px] text-[var(--text-body)] line-clamp-2 mt-1">
                           {story.subtitle}
                         </p>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-cyan-500/20">
+                      <div className="flex items-center justify-between pt-2 border-t border-[var(--border-default)]">
                         {story.badge && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--accent-blue)]">
                             {story.badge}
                           </span>
                         )}
@@ -2834,7 +2824,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <button
                             onClick={() => handleMoveStory(idx, 'up')}
                             disabled={idx === 0}
-                            className="p-1 text-slate-400 hover:text-white disabled:opacity-30"
+                            className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-heading)] disabled:opacity-30"
                             title="เลื่อนขึ้น"
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
@@ -2842,21 +2832,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <button
                             onClick={() => handleMoveStory(idx, 'down')}
                             disabled={idx === storiesList.length - 1}
-                            className="p-1 text-slate-400 hover:text-white disabled:opacity-30"
+                            className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-heading)] disabled:opacity-30"
                             title="เลื่อนลง"
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => setEditingStory(story)}
-                            className="p-1 text-slate-400 hover:text-cyan-300"
+                            className="p-1 text-[var(--text-secondary)] hover:text-[var(--accent-blue)]"
                             title="แก้ไข"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => handleDeleteStory(story.id)}
-                            className="p-1 text-rose-400 hover:text-rose-300"
+                            className="p-1 text-[#DC2626] dark:text-[#F87171] hover:text-[#DC2626] dark:text-[#F87171]"
                             title="ลบ"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -2872,17 +2862,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* TAB 1: KNOWLEDGE BASE */}
           {activeTab === 'kb' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#061539] border border-cyan-500/20">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
                 <div>
-                  <h3 className="text-sm font-semibold text-white">
+                  <h3 className="text-sm font-semibold text-[var(--text-heading)]">
                     AI Training Data (คลังความรู้สำหรับ AI ประชาสัมพันธ์)
                   </h3>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-[var(--text-body)]">
                     ข้อมูลส่วนนี้จะถูกใช้เป็นสมองให้ผู้ช่วย AI นำไปตอบคำถามประชาชนอย่างแม่นยำ
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 text-xs font-medium cursor-pointer transition-colors">
+                  <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[var(--surface-alt)] hover:bg-[var(--surface-alt)] text-[var(--accent-blue)] border border-[var(--border-default)] text-xs font-medium cursor-pointer transition-colors">
                     <Upload className="w-3.5 h-3.5" />
                     <span>นำเข้า PDF / ภาพมัลติโมดอล</span>
                     <input
@@ -2901,7 +2891,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         sourceType: 'raw_text',
                       })
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-xs font-medium transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>เพิ่มข้อมูลใหม่</span>
@@ -2910,7 +2900,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {multimodalNotice && (
-                <div className="p-3 rounded-lg bg-blue-500/20 border border-blue-500/40 text-cyan-300 text-xs flex items-center gap-2">
+                <div className="p-3 rounded-[4px] bg-[var(--surface-alt)] border border-[var(--border-default)] text-[var(--accent-blue)] text-xs flex items-center gap-2">
                   <CheckCircle className="w-4 h-4 shrink-0" />
                   <span>{multimodalNotice}</span>
                 </div>
@@ -2920,24 +2910,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {data.knowledgeBase.map((item) => (
                   <div
                     key={item.id}
-                    className="p-4 rounded-xl bg-[#07173e]/60 border border-cyan-500/20 hover:border-cyan-400/30 transition-colors flex flex-col justify-between space-y-3"
+                    className="p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] hover:border-[var(--border-default)] transition-colors flex flex-col justify-between space-y-3"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <span className="text-[11px] font-medium text-cyan-300">
+                        <span className="text-[11px] font-medium text-[var(--accent-blue)]">
                           {item.category}
                         </span>
-                        <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                        <div className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
                           {item.sourceType === 'url' && <LinkIcon className="w-3 h-3" />}
                           {item.sourceType === 'pdf_summary' && <FileText className="w-3 h-3" />}
                           {item.sourceType === 'infographic' && <ImageIcon className="w-3 h-3" />}
                           <span>{item.dateAdded}</span>
                         </div>
                       </div>
-                      <h4 className="text-xs font-semibold text-white mb-1.5 line-clamp-1">
+                      <h4 className="text-xs font-semibold text-[var(--text-heading)] mb-1.5 line-clamp-1">
                         {item.title}
                       </h4>
-                      <p className="text-xs text-slate-300 line-clamp-3 leading-relaxed">
+                      <p className="text-xs text-[var(--text-body)] line-clamp-3 leading-relaxed">
                         {item.content}
                       </p>
                       {item.sourceUrl && (
@@ -2945,24 +2935,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           href={item.sourceUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-cyan-400 hover:underline mt-2"
+                          className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-blue)] hover:underline mt-2"
                         >
                           <ExternalLink className="w-3 h-3" />
                           <span>แหล่งอ้างอิง</span>
                         </a>
                       )}
                     </div>
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-cyan-500/20">
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
                       <button
                         onClick={() => setEditingKb(item)}
-                        className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800"
+                        className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-heading)] rounded hover:bg-[var(--surface-alt)]"
                         title="แก้ไข"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDeleteKb(item.id)}
-                        className="p-1.5 text-rose-400 hover:text-rose-300 rounded hover:bg-rose-500/10"
+                        className="p-1.5 text-[#DC2626] dark:text-[#F87171] hover:text-[#DC2626] dark:text-[#F87171] rounded hover:bg-[var(--border-default)]"
                         title="ลบ"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -2977,12 +2967,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* TAB 2: PUBLISHED WORKS */}
           {activeTab === 'works' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#061539] border border-cyan-500/20">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
                 <div>
-                  <h3 className="text-sm font-semibold text-white">
+                  <h3 className="text-sm font-semibold text-[var(--text-heading)]">
                     Media Library (คลังสื่อดิจิทัล & ข่าวสาร)
                   </h3>
-                  <p className="text-xs text-slate-300 mt-0.5">
+                  <p className="text-xs text-[var(--text-body)] mt-0.5">
                     คลิกที่การ์ดแต่ละรายการเพื่อดูคลิปวิดีโอหรือรายละเอียดข่าว · กดช่องสี่เหลี่ยมด้านซ้ายเพื่อเลือกหลายรายการสำหรับลบ · จัดเรียงและกรองรายเดือนได้
                   </p>
                 </div>
@@ -2995,16 +2985,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <button
                         type="button"
                         onClick={handleToggleSelectAllWorks}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold border transition-colors cursor-pointer ${
                           allVisibleSelected
-                            ? 'bg-amber-500/20 border-amber-400 text-amber-300'
-                            : 'bg-[#040e28] border-cyan-500/30 text-slate-200 hover:border-cyan-400 hover:text-white'
-                        }`}
+                            ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white'
+                            : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-body)] hover:border-[var(--border-default)] hover:text-[var(--text-heading)]'
+                        } `}
                       >
                         {allVisibleSelected ? (
-                          <CheckSquare className="w-3.5 h-3.5 text-amber-300" />
+                          <CheckSquare className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
                         ) : (
-                          <Square className="w-3.5 h-3.5 text-cyan-400" />
+                          <Square className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
                         )}
                         <span>
                           {allVisibleSelected
@@ -3019,7 +3009,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={handleBulkDeleteWorks}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-500/25 transition-all active:scale-95 cursor-pointer"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>ลบที่เลือก ({selectedWorkIds.length})</span>
@@ -3040,7 +3030,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         badge: 'ผลงานใหม่',
                       })
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-xs font-medium transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>เพิ่มผลงานเผยแพร่</span>
@@ -3050,23 +3040,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {/* Monthly Grouping, Sorting & Search Toolbar */}
               {data.publishedWorks.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-[#04102d] border border-cyan-500/20 space-y-3">
+                <div className="p-3.5 rounded-[8px] bg-[#04102d] border border-[var(--border-default)] space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
                     {/* Search Input */}
                     <div className="relative lg:col-span-4">
-                      <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Search className="w-3.5 h-3.5 text-[var(--accent-blue)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         value={workSearchQuery}
                         onChange={(e) => setWorkSearchQuery(e.target.value)}
                         placeholder="ค้นหาชื่อคลิป ข่าว หมวดหมู่ หรือรายละเอียด..."
-                        className="w-full pl-8 pr-8 py-2 bg-[#02091b] border border-cyan-500/30 rounded-lg text-xs text-white placeholder-slate-400 outline-none focus:border-cyan-400"
+                        className="w-full pl-8 pr-8 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[4px] text-xs text-[var(--text-heading)] placeholder:text-[var(--text-secondary)] outline-none focus:border-[var(--accent-blue)]"
                       />
                       {workSearchQuery && (
                         <button
                           type="button"
                           onClick={() => setWorkSearchQuery('')}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-heading)] cursor-pointer"
                           title="ล้างคำค้นหา"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -3076,11 +3066,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                     {/* Month Filter Select */}
                     <div className="flex items-center gap-2 lg:col-span-3">
-                      <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <Calendar className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24] shrink-0" />
                       <select
                         value={workMonthFilter}
                         onChange={(e) => setWorkMonthFilter(e.target.value)}
-                        className="w-full px-2.5 py-2 bg-[#02091b] border border-cyan-500/30 rounded-lg text-xs text-white outline-none focus:border-cyan-400 cursor-pointer"
+                        className="w-full px-2.5 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[4px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] cursor-pointer"
                       >
                         <option value="all">
                           ทุกเดือน ({data.publishedWorks.length} รายการ)
@@ -3101,16 +3091,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           playDigitalSound('blip');
                           setWorkSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'));
                         }}
-                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#02091b] hover:bg-cyan-500/10 border border-cyan-500/30 hover:border-cyan-400 text-xs text-slate-200 font-medium transition-colors cursor-pointer"
+                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-[4px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/10 border border-[var(--border-default)] hover:border-[var(--border-default)] text-xs text-[var(--text-body)] font-medium transition-colors cursor-pointer"
                         title="สลับการเรียงลำดับเดือนและวันที่"
                       >
-                        <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                        <ArrowUpDown className="w-3.5 h-3.5 text-[var(--accent-blue)] shrink-0" />
                         <span>{workSortOrder === 'newest' ? 'ล่าสุด → เก่าสุด' : 'เก่าสุด → ล่าสุด'}</span>
                       </button>
                     </div>
 
                     {/* Grouping Mode Toggle */}
-                    <div className="lg:col-span-3 flex items-center bg-[#02091b] p-1 rounded-lg border border-cyan-500/25">
+                    <div className="lg:col-span-3 flex items-center bg-[var(--surface-alt)] p-1 rounded-[4px] border border-[var(--border-default)]">
                       <button
                         type="button"
                         onClick={() => {
@@ -3119,9 +3109,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         }}
                         className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                           workGroupByMonth
-                            ? 'bg-cyan-500 text-slate-950 shadow'
-                            : 'text-slate-300 hover:text-white'
-                        }`}
+                            ? 'bg-[var(--accent-blue)] text-white shadow'
+                            : 'text-[var(--text-body)] hover:text-[var(--text-heading)]'
+                        } `}
                       >
                         <Calendar className="w-3 h-3" />
                         <span>จัดกลุ่มรายเดือน</span>
@@ -3134,9 +3124,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         }}
                         className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                           !workGroupByMonth
-                            ? 'bg-cyan-500 text-slate-950 shadow'
-                            : 'text-slate-300 hover:text-white'
-                        }`}
+                            ? 'bg-[var(--accent-blue)] text-white shadow'
+                            : 'text-[var(--text-body)] hover:text-[var(--text-heading)]'
+                        } `}
                       >
                         <LayoutGrid className="w-3 h-3" />
                         <span>แสดงรวมทั้งหมด</span>
@@ -3150,11 +3140,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => setWorkMonthFilter('all')}
-                        className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        className={`shrink-0 px-2.5 py-1 rounded-[4px] text-[11px] font-semibold border transition-colors cursor-pointer ${
                           workMonthFilter === 'all'
-                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
-                            : 'bg-[#02091b] border-slate-700/80 text-slate-400 hover:text-white hover:border-cyan-500/40'
-                        }`}
+                            ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white'
+                            : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-heading)] hover:border-[var(--border-default)]'
+                        } `}
                       >
                         ทุกเดือน ({data.publishedWorks.length})
                       </button>
@@ -3163,11 +3153,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           key={m.key}
                           type="button"
                           onClick={() => setWorkMonthFilter(m.key)}
-                          className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                          className={`shrink-0 px-2.5 py-1 rounded-[4px] text-[11px] font-medium border transition-colors cursor-pointer ${
                             workMonthFilter === m.key
-                              ? 'bg-amber-500/20 border-amber-400 text-amber-200 font-semibold'
-                              : 'bg-[#02091b] border-slate-700/80 text-slate-300 hover:text-white hover:border-cyan-500/40'
-                          }`}
+                              ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white font-semibold'
+                              : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-body)] hover:text-[var(--text-heading)] hover:border-[var(--border-default)]'
+                          } `}
                         >
                           {m.label} ({m.count})
                         </button>
@@ -3179,10 +3169,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {/* Sticky Selection Bar when items are checked */}
               {selectedWorkIds.length > 0 && (
-                <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-950/95 via-[#180c24]/95 to-amber-950/90 border border-rose-500/50 shadow-[0_8px_25px_rgba(0,0,0,0.65)] backdrop-blur-md animate-fadeIn">
+                <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] animate-fadeIn">
                   <div className="flex items-center gap-2 text-xs">
-                    <CheckSquare className="w-4 h-4 text-amber-300 shrink-0" />
-                    <span className="font-bold text-white">
+                    <CheckSquare className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24] shrink-0" />
+                    <span className="font-medium text-[var(--text-heading)]">
                       เลือกไว้แล้ว {selectedWorkIds.length} จาก {data.publishedWorks.length} รายการ
                     </span>
                   </div>
@@ -3193,14 +3183,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         playDigitalSound('blip');
                         setSelectedWorkIds([]);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] hover:bg-[var(--surface-alt)] text-[var(--text-body)] hover:text-[var(--text-heading)] text-xs font-medium transition-colors cursor-pointer"
                     >
                       ล้างที่เลือก
                     </button>
                     <button
                       type="button"
                       onClick={handleBulkDeleteWorks}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md shadow-rose-500/30 transition-all active:scale-95 cursor-pointer"
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-[4px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>ยืนยันลบ {selectedWorkIds.length} รายการที่เลือก</span>
@@ -3210,11 +3200,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               )}
 
               {data.publishedWorks.length === 0 ? (
-                <div className="text-center py-12 px-4 rounded-xl border border-dashed border-cyan-500/30 text-slate-400 text-xs">
+                <div className="text-center py-12 px-4 rounded-[8px] border border-dashed border-[var(--border-default)] text-[var(--text-secondary)] text-xs">
                   ยังไม่มีรายการใน Media Library สามารถกดปุ่ม "เพิ่มผลงานเผยแพร่" เพื่อเพิ่มข้อมูลใหม่ได้ทันที
                 </div>
               ) : filteredSortedWorks.length === 0 ? (
-                <div className="text-center py-12 px-4 rounded-xl border border-dashed border-cyan-500/30 text-slate-300 text-xs space-y-2">
+                <div className="text-center py-12 px-4 rounded-[8px] border border-dashed border-[var(--border-default)] text-[var(--text-body)] text-xs space-y-2">
                   <p>ไม่พบคลิปหรือข่าวสารที่ตรงกับเงื่อนไขการค้นหา / เดือนที่เลือก</p>
                   <button
                     type="button"
@@ -3222,7 +3212,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       setWorkSearchQuery('');
                       setWorkMonthFilter('all');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-semibold cursor-pointer"
+                    className="px-3 py-1.5 rounded-[4px] bg-[var(--accent-blue)]/20 hover:bg-[var(--accent-blue-hover)]/30 border border-[var(--border-default)] text-white font-semibold cursor-pointer"
                   >
                     แสดงทุกรายการและทุกเดือน
                   </button>
@@ -3249,7 +3239,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     return (
                       <div key={group.monthKey} className="space-y-3">
                         {workGroupByMonth && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#071a44] via-[#051434] to-[#040f29] border border-cyan-500/30">
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)]">
                             <button
                               type="button"
                               onClick={() =>
@@ -3261,19 +3251,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               className="flex items-center gap-2 text-left cursor-pointer group"
                             >
                               {isCollapsed ? (
-                                <ChevronRight className="w-4 h-4 text-cyan-400 group-hover:translate-x-0.5 transition-transform" />
+                                <ChevronRight className="w-4 h-4 text-[var(--accent-blue)] group-hover:translate-x-0.5 transition-transform" />
                               ) : (
-                                <ChevronDown className="w-4 h-4 text-cyan-400" />
+                                <ChevronDown className="w-4 h-4 text-[var(--accent-blue)]" />
                               )}
-                              <Calendar className="w-4 h-4 text-amber-400" />
-                              <span className="text-xs sm:text-sm font-bold text-white">
+                              <Calendar className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24]" />
+                              <span className="text-xs sm:text-sm font-medium text-[var(--text-heading)]">
                                 {group.monthLabel}
                               </span>
-                              <span className="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-[11px] font-semibold text-cyan-300">
+                              <span className="px-2 py-0.5 rounded-md bg-[var(--accent-blue)]/15 border border-[var(--border-default)] text-[11px] font-semibold text-white">
                                 {group.items.length} รายการ
                               </span>
                               {selectedInGroupCount > 0 && (
-                                <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-[11px] font-semibold text-amber-300">
+                                <span className="px-2 py-0.5 rounded-md bg-[var(--accent-blue)]/20 border border-[var(--border-default)] text-[11px] font-semibold text-white">
                                   เลือกแล้ว {selectedInGroupCount}
                                 </span>
                               )}
@@ -3283,16 +3273,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleToggleSelectMonthWorks(group.items)}
-                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-semibold border transition-colors cursor-pointer ${
                                   allInGroupSelected
-                                    ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                                    : 'bg-[#030b1f] border-cyan-500/30 text-slate-300 hover:text-white hover:border-cyan-400'
-                                }`}
+                                    ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white'
+                                    : 'bg-[#030b1f] border-[var(--border-default)] text-[var(--text-body)] hover:text-[var(--text-heading)] hover:border-[var(--border-default)]'
+                                } `}
                               >
                                 {allInGroupSelected ? (
-                                  <CheckSquare className="w-3 h-3 text-amber-300" />
+                                  <CheckSquare className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />
                                 ) : (
-                                  <Square className="w-3 h-3 text-cyan-400" />
+                                  <Square className="w-3 h-3 text-[var(--accent-blue)]" />
                                 )}
                                 <span>
                                   {allInGroupSelected ? 'ยกเลิกทั้งเดือนนี้' : 'เลือกทั้งเดือนนี้'}
@@ -3315,11 +3305,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     playDigitalSound('click');
                                     setPreviewWork(work);
                                   }}
-                                  className={`group/card p-3 rounded-xl border transition-all flex gap-3.5 cursor-pointer ${
+                                  className={`group/card p-3 rounded-[8px] border transition-all flex gap-3.5 cursor-pointer ${
                                     isSelected
-                                      ? 'bg-amber-500/10 border-amber-400/80 ring-1 ring-amber-400/40 shadow-[0_0_20px_rgba(245,158,11,0.18)]'
-                                      : 'bg-[#07173e]/60 border-cyan-500/20 hover:border-cyan-400/60 hover:bg-[#091c4a]/80'
-                                  }`}
+                                      ? 'bg-[var(--accent-blue)]/10 border-[var(--border-default)]'
+                                      : 'bg-[var(--surface-alt)] border-[var(--border-default)] hover:border-[var(--border-default)] hover:bg-[var(--surface-alt)]'
+                                  } `}
                                   title="คลิกเพื่อดูรายละเอียดหรือคลิปวิดีโอ"
                                 >
                                   {/* Multi-select Checkbox (Dedicated for Bulk Delete Selection) */}
@@ -3334,15 +3324,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                       title="เลือกเพื่อลบรายการ"
                                       className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all cursor-pointer ${
                                         isSelected
-                                          ? 'bg-amber-400 border-amber-300 text-slate-950 shadow-sm'
-                                          : 'bg-[#040e28] border-cyan-500/40 text-transparent hover:border-amber-400/70'
-                                      }`}
+                                          ? 'bg-[var(--accent-blue)] border-[var(--border-default)] text-white'
+                                          : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-transparent hover:border-[var(--border-default)]'
+                                      } `}
                                     >
                                       <Check className="w-3.5 h-3.5 stroke-[3]" />
                                     </button>
                                   </div>
 
-                                  <div className="relative w-24 sm:w-28 h-24 shrink-0 rounded-lg overflow-hidden border border-cyan-500/30 bg-slate-950">
+                                  <div className="relative w-24 sm:w-28 h-24 shrink-0 rounded-[4px] overflow-hidden border border-[var(--border-default)] bg-[var(--surface-alt)]">
                                     <img
                                       src={work.imageUrl}
                                       alt={work.title}
@@ -3356,7 +3346,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     />
                                     {(work.mediaType === 'video' || Boolean(getAdminYouTubeEmbedUrl(work.videoUrl || work.linkUrl))) && (
                                       <span className="absolute inset-0 flex items-center justify-center bg-black/35 group-hover/card:bg-black/20 transition-colors">
-                                        <span className="w-8 h-8 rounded-full bg-rose-500/90 text-white flex items-center justify-center shadow-lg">
+                                        <span className="w-8 h-8 rounded-full bg-[var(--surface-alt)] text-white flex items-center justify-center">
                                           <Play className="w-3.5 h-3.5 fill-white translate-x-0.5" />
                                         </span>
                                       </span>
@@ -3365,25 +3355,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                                     <div>
-                                      <div className="flex items-center justify-between gap-2 text-[11px] text-cyan-300 mb-1">
+                                      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--accent-blue)] mb-1">
                                         <span className="truncate">{work.category}</span>
-                                        <span className="text-slate-300 shrink-0 font-mono text-[10px]">
+                                        <span className="text-[var(--text-body)] shrink-0 font-mono text-xs">
                                           {dateInfo.formattedDate}
                                         </span>
                                       </div>
-                                      <h4 className="text-xs font-semibold text-white line-clamp-1 group-hover/card:text-cyan-200 transition-colors">
+                                      <h4 className="text-xs font-semibold text-[var(--text-heading)] line-clamp-1 group-hover/card:text-[var(--accent-blue)] transition-colors">
                                         {work.title}
                                       </h4>
-                                      <p className="text-xs text-slate-300 line-clamp-2 mt-1">
+                                      <p className="text-xs text-[var(--text-body)] line-clamp-2 mt-1">
                                         {work.description}
                                       </p>
                                     </div>
-                                    <div className="flex items-center justify-between pt-2 border-t border-cyan-500/20 mt-1.5 gap-2">
+                                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-default)] mt-1.5 gap-2">
                                       <div className="flex items-center gap-2 min-w-0">
-                                        <span className={`px-1.5 py-0.5 rounded border text-[9px] font-medium truncate ${typeMeta.badgeClass}`}>
+                                        <span className={`px-1.5 py-0.5 rounded border text-xs font-medium truncate ${typeMeta.badgeClass} `}>
                                           {typeMeta.label}
                                         </span>
-                                        <span className="text-[10px] text-slate-400 shrink-0 hidden sm:inline">
+                                        <span className="text-xs text-[var(--text-secondary)] shrink-0 hidden sm:inline">
                                           เข้าชม {work.views}
                                         </span>
                                       </div>
@@ -3395,7 +3385,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                             playDigitalSound('click');
                                             setPreviewWork(work);
                                           }}
-                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 text-[10px] font-semibold text-cyan-200 cursor-pointer"
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--accent-blue)]/15 hover:bg-[var(--accent-blue-hover)]/30 border border-[var(--border-default)] text-xs font-semibold text-white cursor-pointer"
                                           title="คลิกดูคลิปหรือรายละเอียดงาน"
                                         >
                                           <Eye className="w-3 h-3" />
@@ -3407,7 +3397,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                             e.stopPropagation();
                                             setEditingWork(work);
                                           }}
-                                          className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                                          className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-heading)] cursor-pointer"
                                           title="แก้ไข"
                                         >
                                           <Edit2 className="w-3.5 h-3.5" />
@@ -3418,7 +3408,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                             e.stopPropagation();
                                             handleDeleteWork(work.id);
                                           }}
-                                          className="p-1 text-rose-400 hover:text-rose-300 cursor-pointer"
+                                          className="p-1 text-[#DC2626] dark:text-[#F87171] hover:text-[#DC2626] dark:text-[#F87171] cursor-pointer"
                                           title="ลบรายการนี้"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
@@ -3456,13 +3446,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 return (
                   <>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#061539] border border-amber-500/25">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
                       <div>
-                        <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                          <Network className="w-4 h-4 text-amber-400" />
+                        <h3 className="text-sm font-semibold text-[var(--text-heading)] flex items-center gap-2">
+                          <Network className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24]" />
                           <span>ผลงานตามกลุ่มงาน (โครงสร้างสำนักประชาสัมพันธ์และสื่อสารองค์กร)</span>
                         </h3>
-                        <p className="text-xs text-slate-300 mt-0.5">
+                        <p className="text-xs text-[var(--text-body)] mt-0.5">
                           เพิ่ม แก้ไข หรือลบ ภาพและรายละเอียดผลงานแยกตาม 3 กลุ่มงานหลัก
                         </p>
                       </div>
@@ -3471,16 +3461,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => handleToggleSelectAllGroupWorks(visibleGroupWorks)}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold border transition-colors cursor-pointer ${
                               allVisibleSelected
-                                ? 'bg-amber-500/20 border-amber-400 text-amber-300'
-                                : 'bg-[#040e28] border-cyan-500/30 text-slate-200 hover:border-cyan-400 hover:text-white'
-                            }`}
+                                ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white'
+                                : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-body)] hover:border-[var(--border-default)] hover:text-[var(--text-heading)]'
+                            } `}
                           >
                             {allVisibleSelected ? (
-                              <CheckSquare className="w-3.5 h-3.5 text-amber-300" />
+                              <CheckSquare className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
                             ) : (
-                              <Square className="w-3.5 h-3.5 text-cyan-400" />
+                              <Square className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
                             )}
                             <span>{allVisibleSelected ? 'ยกเลิกเลือกทั้งหมด' : `เลือกทั้งหมด (${visibleGroupWorks.length})`}</span>
                           </button>
@@ -3489,7 +3479,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <button
                             type="button"
                             onClick={handleBulkDeleteGroupWorks}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-500/25 cursor-pointer"
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-medium cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>ลบที่เลือก ({selectedGroupWorkIds.length})</span>
@@ -3511,7 +3501,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               mediaType: 'photo',
                             })
                           }
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-xs font-medium transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>เพิ่มผลงานกลุ่มงาน</span>
@@ -3524,11 +3514,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => setGroupWorkFilter('all')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-[4px] text-xs font-medium border transition-colors cursor-pointer ${
                           groupWorkFilter === 'all'
-                            ? 'bg-amber-500/20 border-amber-400 text-amber-300'
-                            : 'bg-[#040e28] border-slate-700 text-slate-300 hover:border-slate-500'
-                        }`}
+                            ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white'
+                            : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-body)] hover:border-[var(--border-default)]'
+                        } `}
                       >
                         ทุกกลุ่มงาน ({allGroupWorks.length})
                       </button>
@@ -3543,11 +3533,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             key={g.id}
                             type="button"
                             onClick={() => setGroupWorkFilter(g.id)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                            className={`px-3 py-1.5 rounded-[4px] text-xs font-medium border transition-colors cursor-pointer ${
                               groupWorkFilter === g.id
-                                ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
-                                : 'bg-[#040e28] border-slate-700 text-slate-300 hover:border-slate-500'
-                            }`}
+                                ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white'
+                                : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-body)] hover:border-[var(--border-default)]'
+                            } `}
                           >
                             {g.order}. {g.shortName} ({directCount}
                             {linkedExtra > 0 ? ` + ${linkedExtra} เชื่อมโยง` : ''})
@@ -3557,7 +3547,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
 
                     {visibleGroupWorks.length === 0 ? (
-                      <div className="text-center py-12 px-4 rounded-xl border border-dashed border-amber-500/30 text-slate-400 text-xs">
+                      <div className="text-center py-12 px-4 rounded-[8px] border border-dashed border-[var(--border-default)] text-[var(--text-secondary)] text-xs">
                         ยังไม่มีผลงานในหมวดนี้ สามารถกดปุ่ม "เพิ่มผลงานกลุ่มงาน" เพื่อเพิ่มภาพและรายละเอียดได้ทันที
                       </div>
                     ) : (
@@ -3568,11 +3558,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <div
                               key={item.id}
                               onClick={() => toggleGroupWorkSelection(item.id)}
-                              className={`p-3 rounded-xl border transition-all flex gap-3.5 select-none cursor-pointer ${
+                              className={`p-3 rounded-[8px] border transition-all flex gap-3.5 select-none cursor-pointer ${
                                 isSelected
-                                  ? 'bg-amber-500/10 border-amber-400/80 ring-1 ring-amber-400/40'
-                                  : 'bg-[#07173e]/60 border-cyan-500/20 hover:border-cyan-400/40'
-                              }`}
+                                  ? 'bg-[var(--accent-blue)]/10 border-[var(--border-default)]'
+                                  : 'bg-[var(--surface-alt)] border-[var(--border-default)] hover:border-[var(--border-default)]'
+                              } `}
                             >
                               <div className="flex items-start pt-1 shrink-0">
                                 <button
@@ -3583,9 +3573,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   }}
                                   className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all cursor-pointer ${
                                     isSelected
-                                      ? 'bg-amber-400 border-amber-300 text-slate-950'
-                                      : 'bg-[#040e28] border-cyan-500/40 text-transparent hover:border-amber-400/70'
-                                  }`}
+                                      ? 'bg-[var(--accent-blue)] border-[var(--border-default)] text-white'
+                                      : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-transparent hover:border-[var(--border-default)]'
+                                  } `}
                                 >
                                   <Check className="w-3.5 h-3.5 stroke-[3]" />
                                 </button>
@@ -3593,7 +3583,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <img
                                 src={item.imageUrl}
                                 alt={item.title}
-                                className="w-24 sm:w-28 h-24 object-cover rounded-lg shrink-0 border border-cyan-500/30"
+                                className="w-24 sm:w-28 h-24 object-cover rounded-[4px] shrink-0 border border-[var(--border-default)]"
                                 onError={(e) => {
                                   const target = e.target as HTMLImageElement;
                                   target.onerror = null;
@@ -3602,25 +3592,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               />
                               <div className="flex-1 min-w-0 flex flex-col justify-between">
                                 <div>
-                                  <div className="flex items-center justify-between gap-2 text-[11px] text-amber-300 mb-1">
+                                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#B45309] dark:text-[#FBBF24] mb-1">
                                     <span className="truncate font-semibold">{getBureauGroupLabel(item.groupId)}</span>
-                                    <span className="text-slate-400 shrink-0">{item.workDate}</span>
+                                    <span className="text-[var(--text-secondary)] shrink-0">{item.workDate}</span>
                                   </div>
-                                  <h4 className="text-xs font-semibold text-white line-clamp-1">{item.title}</h4>
-                                  <p className="text-xs text-slate-300 line-clamp-2 mt-1">{item.description}</p>
+                                  <h4 className="text-xs font-semibold text-[var(--text-heading)] line-clamp-1">{item.title}</h4>
+                                  <p className="text-xs text-[var(--text-body)] line-clamp-2 mt-1">{item.description}</p>
                                 </div>
-                                <div className="flex items-center justify-between pt-2 border-t border-cyan-500/20 gap-2">
+                                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-default)] gap-2">
                                   <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                                    <span className="text-[10px] text-slate-400 truncate max-w-[120px]">
+                                    <span className="text-xs text-[var(--text-secondary)] truncate max-w-[120px]">
                                       {item.badge || item.mediaType || 'photo'}
                                     </span>
                                     {item.missionIndexes && item.missionIndexes.length > 0 && (
-                                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-400/15 text-amber-200 border border-amber-400/30">
+                                      <span className="text-xs px-1.5 py-0.2 rounded bg-[var(--accent-blue)]/15 text-white border border-[var(--border-default)]">
                                         ภารกิจ {item.missionIndexes.join(',')}
                                       </span>
                                     )}
                                     {item.galleryImages && item.galleryImages.length > 0 && (
-                                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-400/30">
+                                      <span className="text-xs px-1.5 py-0.2 rounded bg-[var(--accent-blue)]/15 text-white border border-[var(--border-default)]">
                                         +{item.galleryImages.length} ภาพ
                                       </span>
                                     )}
@@ -3633,7 +3623,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         setGalleryUrlInput('');
                                         setEditingGroupWork(item);
                                       }}
-                                      className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                                      className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-heading)] cursor-pointer"
                                       title="แก้ไข"
                                     >
                                       <Edit2 className="w-3.5 h-3.5" />
@@ -3644,7 +3634,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                         e.stopPropagation();
                                         handleDeleteGroupWork(item.id);
                                       }}
-                                      className="p-1 text-rose-400 hover:text-rose-300 cursor-pointer"
+                                      className="p-1 text-[#DC2626] dark:text-[#F87171] hover:text-[#DC2626] dark:text-[#F87171] cursor-pointer"
                                       title="ลบรายการนี้"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -3666,12 +3656,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* TAB 3: VIRAL CLIPS */}
           {activeTab === 'clips' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#061539] border border-cyan-500/20">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
                 <div>
-                  <h3 className="text-sm font-semibold text-white">
+                  <h3 className="text-sm font-semibold text-[var(--text-heading)]">
                     คลิปไวรัลและสื่อวิดีโอยอดนิยม
                   </h3>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-[var(--text-body)]">
                     แสดงบนหน้าแรก พร้อมระยะเวลาและยอดผู้เข้าชม
                   </p>
                 </div>
@@ -3687,7 +3677,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       highlight: 'คลิปใหม่ล่าสุด',
                     })
                   }
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-xs font-medium transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>เพิ่มคลิปไวรัล</span>
@@ -3698,38 +3688,38 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {data.viralClips.map((clip) => (
                   <div
                     key={clip.id}
-                    className="p-3 rounded-xl bg-[#07173e]/60 border border-cyan-500/20 flex flex-col justify-between"
+                    className="p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] flex flex-col justify-between"
                   >
                     <div>
-                      <div className="relative aspect-video rounded-lg overflow-hidden mb-2 border border-cyan-500/20">
+                      <div className="relative aspect-video rounded-[4px] overflow-hidden mb-2 border border-[var(--border-default)]">
                         <img
                           src={clip.thumbnail}
                           alt={clip.title}
                           className="w-full h-full object-cover"
                         />
-                        <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-[10px] text-white font-mono">
+                        <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-xs text-white font-mono">
                           {clip.duration}
                         </span>
                       </div>
-                      <h4 className="text-xs font-semibold text-white line-clamp-2">
+                      <h4 className="text-xs font-semibold text-[var(--text-heading)] line-clamp-2">
                         {clip.title}
                       </h4>
-                      <p className="text-[11px] text-slate-300 mt-1">{clip.highlight}</p>
+                      <p className="text-[11px] text-[var(--text-body)] mt-1">{clip.highlight}</p>
                     </div>
-                    <div className="flex items-center justify-between pt-2 border-t border-cyan-500/20 mt-2">
-                      <span className="text-[10px] text-cyan-300 font-medium">
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-default)] mt-2">
+                      <span className="text-xs text-[var(--accent-blue)] font-medium">
                         {clip.views} views
                       </span>
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => setEditingClip(clip)}
-                          className="p-1 text-slate-400 hover:text-white"
+                          className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-heading)]"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => handleDeleteClip(clip.id)}
-                          className="p-1 text-rose-400 hover:text-rose-300"
+                          className="p-1 text-[#DC2626] dark:text-[#F87171] hover:text-[#DC2626] dark:text-[#F87171]"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -3744,15 +3734,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* TAB 4: INCIDENT TIMELINE */}
           {activeTab === 'timeline' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#0e162d] border border-rose-500/40">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-[8px] bg-[#0e162d] border border-[var(--border-default)]">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-                    <h3 className="text-sm font-bold text-white">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" />
+                    <h3 className="text-sm font-medium text-[var(--text-heading)]">
                       ไทม์ไลน์สถานการณ์ฉุกเฉินและวิศวกรรมโครงสร้าง (3D Interactive Timeline)
                     </h3>
                   </div>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-[var(--text-body)]">
                     จัดการบล็อกช่วงเวลาแบบ 3D (เหมือนภาพแนบ Visme) ข้อความกระชับบนไทม์ไลน์ และเปิดการ์ดรายงานสมบูรณ์พร้อมภาพ/คลิป/แชร์
                   </p>
                 </div>
@@ -3777,7 +3767,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       icon: 'lightbulb',
                     })
                   }
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-slate-950 text-xs font-bold transition-all shadow-[0_0_15px_rgba(244,63,94,0.4)] cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-medium transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>เพิ่มช่วงไทม์ไลน์ 3D</span>
@@ -3788,59 +3778,59 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {data.incidentTimeline.map((item, idx) => (
                   <div
                     key={item.id}
-                    className="p-4 rounded-xl bg-[#091024]/90 border border-slate-700/80 hover:border-rose-500/40 flex flex-col sm:flex-row items-start justify-between gap-4 transition-all"
+                    className="p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] hover:border-[var(--border-default)] flex flex-col sm:flex-row items-start justify-between gap-4 transition-all"
                   >
                     <div className="flex items-start gap-3.5">
                       {/* Milestone Block Tag with Color */}
                       <div className="flex flex-col items-center gap-1 shrink-0">
-                        <span className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-rose-500 to-orange-500 text-slate-950 font-mono font-bold text-xs shadow-md">
+                        <span className="px-2.5 py-1 rounded-[4px] bg-[#DC2626] hover:bg-[#B91C1C] text-white font-mono font-medium text-xs">
                           {item.shortTitle || `0${idx + 1}`}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-xs text-[var(--text-secondary)] font-mono">
                           ลำดับ {idx + 1}
                         </span>
                       </div>
 
                       <div>
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
-                          <span className="text-[11px] text-rose-300 font-bold px-2 py-0.5 rounded bg-rose-950/60 border border-rose-500/30">
+                          <span className="text-[11px] text-[#DC2626] dark:text-[#F87171] font-medium px-2 py-0.5 rounded bg-[var(--surface-alt)] border border-[var(--border-default)]">
                             {item.phase}
                           </span>
-                          <span className="text-slate-500">·</span>
-                          <span className="text-[11px] text-slate-200 font-semibold">
+                          <span className="text-[var(--text-secondary)]">·</span>
+                          <span className="text-[11px] text-[var(--text-body)] font-semibold">
                             {item.date} {item.time}
                           </span>
-                          <span className="text-slate-500">·</span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                          <span className="text-[var(--text-secondary)]">·</span>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] border border-[var(--border-default)]">
                             {item.status}
                           </span>
                           {item.mediaType === 'video' ? (
-                            <span className="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-400/40">
+                            <span className="text-xs px-2 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--accent-blue)] border border-[var(--border-default)]">
                               🎬 มีคลิปวิดีโอ
                             </span>
                           ) : (
-                            <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                            <span className="text-xs px-2 py-0.5 rounded bg-[var(--accent-blue)]/20 text-white border border-[var(--border-default)]">
                               📷 ภาพนิ่ง
                             </span>
                           )}
                           {item.colorAccent && (
-                            <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-mono">
+                            <span className="text-xs px-2 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--text-body)] border border-[var(--border-default)] font-mono">
                               โทนสี: {item.colorAccent}
                             </span>
                           )}
                         </div>
 
-                        <h4 className="text-xs font-bold text-white mb-1">{item.title}</h4>
-                        <p className="text-xs text-slate-300 mb-2 line-clamp-2">{item.description}</p>
+                        <h4 className="text-xs font-medium text-[var(--text-heading)] mb-1">{item.title}</h4>
+                        <p className="text-xs text-[var(--text-body)] mb-2 line-clamp-2">{item.description}</p>
                         
                         {item.fullStatement && (
-                          <div className="text-[11px] text-slate-300 bg-black/40 p-2 rounded-lg border border-slate-800 mb-2 line-clamp-2">
-                            <strong className="text-rose-300">รายงานสมบูรณ์:</strong> {item.fullStatement}
+                          <div className="text-[11px] text-[var(--text-body)] bg-black/40 p-2 rounded-[4px] border border-[var(--border-default)] mb-2 line-clamp-2">
+                            <strong className="text-[#DC2626] dark:text-[#F87171]">รายงานสมบูรณ์:</strong> {item.fullStatement}
                           </div>
                         )}
 
-                        <p className="text-[11px] text-slate-400 bg-slate-950/70 p-2 rounded-lg border border-slate-800 font-mono">
-                          <strong className="text-amber-300">วิศวกรรม วสท.:</strong> {item.technicalDetails}
+                        <p className="text-[11px] text-[var(--text-secondary)] bg-[var(--surface-alt)] p-2 rounded-[4px] border border-[var(--border-default)] font-mono">
+                          <strong className="text-[#B45309] dark:text-[#FBBF24]">วิศวกรรม วสท.:</strong> {item.technicalDetails}
                         </p>
                       </div>
                     </div>
@@ -3852,7 +3842,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           onClick={() => handleMoveMilestone(idx, 'up')}
                           disabled={idx === 0}
                           title="เลื่อนขึ้น"
-                          className="p-1 text-slate-400 hover:text-rose-300 disabled:opacity-25 hover:bg-rose-500/10 rounded transition-colors"
+                          className="p-1 text-[var(--text-secondary)] hover:text-[#DC2626] dark:text-[#F87171] disabled:opacity-25 hover:bg-[var(--border-default)] rounded transition-colors"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
@@ -3861,21 +3851,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           onClick={() => handleMoveMilestone(idx, 'down')}
                           disabled={idx === data.incidentTimeline.length - 1}
                           title="เลื่อนลง"
-                          className="p-1 text-slate-400 hover:text-rose-300 disabled:opacity-25 hover:bg-rose-500/10 rounded transition-colors"
+                          className="p-1 text-[var(--text-secondary)] hover:text-[#DC2626] dark:text-[#F87171] disabled:opacity-25 hover:bg-[var(--border-default)] rounded transition-colors"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
                       </div>
                       <button
                         onClick={() => setEditingMilestone(item)}
-                        className="p-1.5 text-slate-400 hover:text-white rounded hover:bg-slate-800"
+                        className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-heading)] rounded hover:bg-[var(--surface-alt)]"
                         title="แก้ไขโหนดไทม์ไลน์"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDeleteMilestone(item.id)}
-                        className="p-1.5 text-rose-400 hover:text-rose-300 rounded hover:bg-rose-500/10"
+                        className="p-1.5 text-[#DC2626] dark:text-[#F87171] hover:text-[#DC2626] dark:text-[#F87171] rounded hover:bg-[var(--border-default)]"
                         title="ลบโหนดไทม์ไลน์"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -3892,20 +3882,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* Modal: Edit Hero Story - Scrollable & Sticky Action Buttons */}
         {editingStory && (
           <div
-            className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
+            className="fixed inset-0 dialog-backdrop flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
           >
-            <div className="w-full max-w-2xl max-h-[92vh] bg-gradient-to-b from-[#091b48] via-[#07153b] to-[#040e28] border border-cyan-400/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden my-auto ring-1 ring-cyan-500/20">
+            <div className="w-full max-w-2xl max-h-[92vh] bg-[var(--surface-bg)] border border-[var(--border-default)] rounded-[8px] flex flex-col overflow-hidden my-auto">
               {/* Pinned Sticky Header */}
-              <div className="px-5 py-3.5 sm:py-4 border-b border-cyan-500/25 bg-[#05112f] flex items-center justify-between shrink-0">
+              <div className="px-5 py-3.5 sm:py-4 border-b border-[var(--border-default)] bg-[var(--surface-alt)] flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300">
-                    <Radio className="w-4 h-4 text-cyan-400 animate-pulse" />
+                  <div className="p-2 rounded-[8px] bg-[var(--accent-blue)]/20 border border-[var(--border-default)] text-white">
+                    <Radio className="w-4 h-4 text-[var(--accent-blue)]" />
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold text-cyan-400 uppercase tracking-widest font-mono">
+                    <div className="text-xs font-medium text-[var(--accent-blue)] uppercase tracking-widest font-mono">
                       Hero Carousel Story Editor
                     </div>
-                    <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
+                    <h3 className="text-sm sm:text-base font-medium text-[var(--text-heading)] tracking-tight">
                       {editingStory.id ? 'แก้ไขภาพข่าวม้าหมุน (Hero Story)' : 'เพิ่มภาพข่าวม้าหมุน (สูงสุด 10 เรื่อง)'}
                     </h3>
                   </div>
@@ -3913,7 +3903,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingStory(null)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-[8px] text-[var(--text-secondary)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
                   title="ปิดหน้าต่าง (ยกเลิก)"
                 >
                   <X className="w-5 h-5" />
@@ -3925,8 +3915,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {/* Scrollable Content Body */}
                 <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1 overscroll-contain">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                      หัวข้อข่าว / ภาพข่าว <span className="text-rose-400">*</span>
+                    <label className="block text-[11px] font-semibold text-[var(--text-body)] mb-1">
+                      หัวข้อข่าว / ภาพข่าว <span className="text-[#DC2626] dark:text-[#F87171]">*</span>
                     </label>
                     <input
                       type="text"
@@ -3934,13 +3924,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onChange={(e) => setEditingStory({ ...editingStory, title: e.target.value })}
                       required
                       placeholder="เช่น ข่าวภาพนิ่ง: คณะผู้บริหารและผู้ตรวจเงินแผ่นดินลงพื้นที่..."
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] placeholder:text-[var(--text-secondary)] outline-none focus:border-[var(--accent-blue)]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                      ข้อความรายละเอียด / สรุปข่าว <span className="text-rose-400">*</span>
+                    <label className="block text-[11px] font-semibold text-[var(--text-body)] mb-1">
+                      ข้อความรายละเอียด / สรุปข่าว <span className="text-[#DC2626] dark:text-[#F87171]">*</span>
                     </label>
                     <textarea
                       rows={3}
@@ -3948,14 +3938,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onChange={(e) => setEditingStory({ ...editingStory, subtitle: e.target.value })}
                       required
                       placeholder="สรุปสาระสำคัญของข่าวเพื่อแสดงในภาพม้าหมุนและในอีเมลแจ้งเตือน..."
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400 leading-relaxed"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] placeholder:text-[var(--text-secondary)] outline-none focus:border-[var(--accent-blue)] leading-relaxed"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                        หมวดหมู่ / แผนก <span className="text-rose-400">*</span>
+                      <label className="block text-[11px] font-semibold text-[var(--text-body)] mb-1">
+                        หมวดหมู่ / แผนก <span className="text-[#DC2626] dark:text-[#F87171]">*</span>
                       </label>
                       <input
                         type="text"
@@ -3963,11 +3953,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) => setEditingStory({ ...editingStory, category: e.target.value })}
                         required
                         placeholder="เช่น ข่าวภาพนิ่ง / ภาพกิจกรรม, นโยบาย สตง."
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] placeholder:text-[var(--text-secondary)] outline-none focus:border-[var(--accent-blue)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[var(--text-body)] mb-1">
                         ป้ายกำกับ (Badge)
                       </label>
                       <input
@@ -3975,14 +3965,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         value={editingStory.badge || ''}
                         onChange={(e) => setEditingStory({ ...editingStory, badge: e.target.value })}
                         placeholder="เช่น 📷 ข่าวภาพนิ่ง, 📊 Infographic"
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] placeholder:text-[var(--text-secondary)] outline-none focus:border-[var(--accent-blue)]"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[var(--text-body)] mb-1">
                         วันที่เผยแพร่
                       </label>
                       <input
@@ -3990,12 +3980,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         value={editingStory.date || ''}
                         onChange={(e) => setEditingStory({ ...editingStory, date: e.target.value })}
                         placeholder="เช่น 18 ตุลาคม 2569"
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] placeholder:text-[var(--text-secondary)] outline-none focus:border-[var(--accent-blue)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                        ลิงก์ข่าว (URL ปลายทาง) <span className="text-rose-400">*</span>
+                      <label className="block text-[11px] font-semibold text-[var(--text-body)] mb-1">
+                        ลิงก์ข่าว (URL ปลายทาง) <span className="text-[#DC2626] dark:text-[#F87171]">*</span>
                       </label>
                       <input
                         type="text"
@@ -4003,15 +3993,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) => setEditingStory({ ...editingStory, linkUrl: e.target.value })}
                         required
                         placeholder="#incident-timeline หรือ https://..."
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400 font-mono"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] placeholder:text-[var(--text-secondary)] outline-none focus:border-[var(--accent-blue)] font-mono"
                       />
                     </div>
                   </div>
 
                   {/* Link Story to Bureau Group & Missions */}
-                  <div className="p-3 rounded-xl bg-[#030d26]/80 border border-amber-500/25 space-y-2.5">
+                  <div className="p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-2.5">
                     <div>
-                      <label className="block text-[11px] font-semibold text-amber-300 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#B45309] dark:text-[#FBBF24] mb-1">
                         เชื่อมโยงเข้าหน้า "โครงสร้างและภารกิจ" (เลือกกลุ่มงานเจ้าของข่าว - ไม่บังคับ)
                       </label>
                       <select
@@ -4023,7 +4013,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             missionIndexes: [],
                           })
                         }
-                        className="w-full px-3 py-2 bg-[#040e28] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-amber-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       >
                         <option value="">-- ไม่ระบุกลุ่มงาน (แสดงเฉพาะบน Highlight) --</option>
                         {BUREAU_GROUPS_WITH_WORKS.map((g) => (
@@ -4035,7 +4025,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                     {editingStory.bureauGroup && (
                       <div className="space-y-1.5">
-                        <span className="block text-[10px] text-slate-300 font-semibold">
+                        <span className="block text-xs text-[var(--text-body)] font-semibold">
                           แท็กภารกิจที่เกี่ยวข้อง (เพื่อให้กรองดูผลงานรายภารกิจได้):
                         </span>
                         <div className="space-y-1">
@@ -4045,7 +4035,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             return (
                               <label
                                 key={mNum}
-                                className="flex items-start gap-2 text-[11px] text-slate-200 cursor-pointer hover:text-white"
+                                className="flex items-start gap-2 text-[11px] text-[var(--text-body)] cursor-pointer hover:text-[var(--text-heading)]"
                               >
                                 <input
                                   type="checkbox"
@@ -4060,7 +4050,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   className="mt-0.5 accent-amber-400"
                                 />
                                 <span>
-                                  <strong className="text-amber-300">{mNum}.</strong> {mText}
+                                  <strong className="text-[#B45309] dark:text-[#FBBF24]">{mNum}.</strong> {mText}
                                 </span>
                               </label>
                             );
@@ -4071,12 +4061,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   {/* COVER IMAGE SELECTOR WITH LOCAL UPLOAD & AI GENERATOR */}
-                  <div className="space-y-3 pt-3 border-t border-cyan-500/25">
+                  <div className="space-y-3 pt-3 border-t border-[var(--border-default)]">
                     <div className="flex items-center justify-between">
-                      <label className="block text-[11px] font-bold text-cyan-300">
+                      <label className="block text-[11px] font-medium text-[var(--accent-blue)]">
                         รูปภาพ COVER ข่าว (สัดส่วน 16:9 แนวนอน)
                       </label>
-                      <span className="text-[10px] text-slate-400">เลือกจากเครื่อง / AI สร้าง / ใส่ URL</span>
+                      <span className="text-xs text-[var(--text-secondary)]">เลือกจากเครื่อง / AI สร้าง / ใส่ URL</span>
                     </div>
 
                     {/* Hidden file input */}
@@ -4094,9 +4084,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="button"
                         onClick={() => coverFileInputRef.current?.click()}
                         disabled={isUploadingCover}
-                        className="p-2.5 rounded-xl bg-gradient-to-r from-blue-900/60 to-indigo-900/60 hover:from-blue-800/80 hover:to-indigo-800/80 border border-blue-400/50 text-blue-200 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
+                        className="p-2.5 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--border-default)] border border-[var(--border-default)] text-[var(--accent-blue)] text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
                       >
-                        <Upload className={`w-4 h-4 text-cyan-400 ${isUploadingCover ? 'animate-bounce' : ''}`} />
+                        <Upload className={`w-4 h-4 text-[var(--accent-blue)] ${isUploadingCover ? 'animate-bounce' : ''} `} />
                         <span>{isUploadingCover ? 'กำลังโหลดภาพ...' : '📁 เลือกภาพจากเครื่อง (Upload)'}</span>
                       </button>
 
@@ -4106,24 +4096,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           playDigitalSound('select');
                           setShowAiCoverModal(true);
                         }}
-                        className="p-2.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 hover:from-amber-500/30 hover:to-yellow-500/30 border border-amber-400/60 text-amber-300 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.2)] active:scale-95"
+                        className="p-2.5 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--border-default)] border border-[var(--border-default)] text-[#B45309] dark:text-[#FBBF24] text-xs font-medium flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
                       >
-                        <Sparkles className="w-4 h-4 text-amber-400 animate-spin" />
+                        <Sparkles className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24] animate-spin" />
                         <span>✨ ให้ AI สร้างภาพ COVER</span>
                       </button>
                     </div>
 
                     {/* Upload Success Notice */}
                     {uploadCoverSuccess && (
-                      <div className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-2 animate-fadeIn">
-                        <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <div className="p-2.5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] text-[#15803D] dark:text-[#4ADE80] text-xs flex items-center gap-2 animate-fadeIn">
+                        <Check className="w-4 h-4 text-[#15803D] dark:text-[#4ADE80] shrink-0" />
                         <span>{uploadCoverSuccess}</span>
                       </div>
                     )}
 
                     {/* Live Cover Preview */}
                     {editingStory.imageUrl && (
-                      <div className="relative aspect-video rounded-xl overflow-hidden border border-cyan-500/40 bg-black/60 shadow-lg group">
+                      <div className="relative aspect-video rounded-[8px] overflow-hidden border border-[var(--border-default)] bg-black/60 group">
                         <img
                           src={editingStory.imageUrl}
                           alt="Story Cover Preview"
@@ -4134,13 +4124,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             target.src = '/assets/images/sai_digital_network_1791693065277.jpg';
                           }}
                         />
-                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded text-[9px] font-bold bg-black/75 backdrop-blur-sm text-cyan-300 border border-cyan-400/40 font-mono">
+                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded text-xs font-medium bg-black/75 text-white border border-[var(--border-default)] font-mono">
                           16:9 Cover Preview
                         </div>
                         <button
                           type="button"
                           onClick={() => setEditingStory({ ...editingStory, imageUrl: '' })}
-                          className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 hover:bg-rose-600 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                          className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 hover:bg-[#B91C1C] text-white/90 hover:text-white transition-colors cursor-pointer"
                           title="ลบ/เปลี่ยนรูปภาพ"
                         >
                           <X className="w-4 h-4" />
@@ -4150,7 +4140,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                     {/* Manual URL Input */}
                     <div>
-                      <label className="block text-[10px] text-slate-400 mb-1">
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1">
                         หรือพิมพ์ / วางลิงก์รูปภาพ (Image URL)
                       </label>
                       <input
@@ -4159,13 +4149,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onChange={(e) => setEditingStory({ ...editingStory, imageUrl: e.target.value })}
                         placeholder="https://... หรือ /src/assets/images/..."
                         required
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400 font-mono"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] placeholder:text-[var(--text-secondary)] outline-none focus:border-[var(--accent-blue)] font-mono"
                       />
                     </div>
 
                     {/* Preset Quick Selection Buttons */}
                     <div>
-                      <span className="text-[10px] text-slate-400 block mb-1.5">หรือคลิกเลือกจากภาพแนะนำ สตง. (8K):</span>
+                      <span className="text-xs text-[var(--text-secondary)] block mb-1.5">หรือคลิกเลือกจากภาพแนะนำ สตง. (8K):</span>
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
@@ -4175,7 +4165,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               imageUrl: '/src/assets/images/sai_hero_inspection_1792297056517.jpg',
                             })
                           }
-                          className="text-[10px] px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 transition-colors cursor-pointer"
+                          className="text-xs px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] hover:bg-[var(--border-default)] text-[#15803D] dark:text-[#4ADE80] border border-[var(--border-default)] transition-colors cursor-pointer"
                         >
                           📸 ตรวจงานโครงสร้างและแบบแปลน (8K ภาพจริง)
                         </button>
@@ -4187,7 +4177,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               imageUrl: '/src/assets/images/sai_digital_audit_ai_1792297056483.jpg',
                             })
                           }
-                          className="text-[10px] px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-400/30 transition-colors cursor-pointer"
+                          className="text-xs px-2.5 py-1 rounded-[4px] bg-[var(--accent-blue)]/15 hover:bg-[var(--accent-blue-hover)]/25 text-white border border-[var(--border-default)] transition-colors cursor-pointer"
                         >
                           🌐 ศูนย์ข้อมูล Digital Audit & AI (8K)
                         </button>
@@ -4199,7 +4189,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               imageUrl: '/src/assets/images/sai_press_photo_1791791796122.jpg',
                             })
                           }
-                          className="text-[10px] px-2.5 py-1 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-400/30 transition-colors cursor-pointer"
+                          className="text-xs px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] hover:bg-[var(--surface-alt)] text-[var(--accent-blue)] border border-[var(--border-default)] transition-colors cursor-pointer"
                         >
                           📷 แถลงข่าว คณะผู้บริหาร
                         </button>
@@ -4211,7 +4201,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               imageUrl: '/src/assets/images/sai_infographic_stats_1791791809566.jpg',
                             })
                           }
-                          className="text-[10px] px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/30 transition-colors cursor-pointer"
+                          className="text-xs px-2.5 py-1 rounded-[4px] bg-[var(--accent-blue)]/15 hover:bg-[var(--accent-blue-hover)]/25 text-white border border-[var(--border-default)] transition-colors cursor-pointer"
                         >
                           📊 Infographic สรุปผลสัมฤทธิ์
                         </button>
@@ -4223,7 +4213,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               imageUrl: '/src/assets/images/sai_earth_hologram_1791693076088.jpg',
                             })
                           }
-                          className="text-[10px] px-2.5 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-400/30 transition-colors cursor-pointer"
+                          className="text-xs px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] hover:bg-[var(--surface-alt)] text-purple-300 border border-[var(--border-default)] transition-colors cursor-pointer"
                         >
                           🌐 โลกโฮโลกราฟิก เชื่อมต่อไทย
                         </button>
@@ -4233,25 +4223,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 {/* Pinned Sticky Footer - ALWAYS VISIBLE, NEVER CUT OFF */}
-                <div className="px-5 py-3.5 border-t border-cyan-500/25 bg-[#040e28] flex items-center justify-between shrink-0">
-                  <div className="text-[11px] text-slate-400">
+                <div className="px-5 py-3.5 border-t border-[var(--border-default)] bg-[var(--surface-alt)] flex items-center justify-between shrink-0">
+                  <div className="text-[11px] text-[var(--text-secondary)]">
                     {editingStory.id ? (
-                      <span className="text-cyan-300 font-medium">กำลังแก้ไข ID: {editingStory.id}</span>
+                      <span className="text-[var(--accent-blue)] font-medium">กำลังแก้ไข ID: {editingStory.id}</span>
                     ) : (
-                      <span className="text-emerald-400 font-medium">+ เพิ่มข่าวใหม่</span>
+                      <span className="text-[#15803D] dark:text-[#4ADE80] font-medium">+ เพิ่มข่าวใหม่</span>
                     )}
                   </div>
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => setEditingStory(null)}
-                      className="px-4 py-2 text-xs text-slate-300 hover:text-white hover:bg-white/5 rounded-xl border border-slate-700 transition-colors cursor-pointer"
+                      className="px-4 py-2 text-xs text-[var(--text-body)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-alt)] rounded-[8px] border border-[var(--border-default)] transition-colors cursor-pointer"
                     >
                       ยกเลิก
                     </button>
                     <button
                       type="submit"
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 text-xs font-bold shadow-lg shadow-cyan-500/25 active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
+                      className="px-5 py-2 rounded-[8px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-xs font-medium active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
                     >
                       <Save className="w-4 h-4" />
                       <span>{editingStory.id ? 'บันทึกการแก้ไข' : 'บันทึกภาพข่าว'}</span>
@@ -4266,18 +4256,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* Modal: Edit Knowledge Item */}
         {editingKb && (
           <div
-            className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
+            className="fixed inset-0 dialog-backdrop flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
           >
-            <div className="w-full max-w-lg max-h-[92vh] bg-gradient-to-b from-[#091b48] via-[#07153b] to-[#040e28] border border-cyan-400/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden my-auto ring-1 ring-cyan-500/20">
-              <div className="px-5 py-3.5 border-b border-cyan-500/25 bg-[#05112f] flex items-center justify-between shrink-0">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-cyan-400" />
+            <div className="w-full max-w-lg max-h-[92vh] bg-[var(--surface-bg)] border border-[var(--border-default)] rounded-[8px] flex flex-col overflow-hidden my-auto">
+              <div className="px-5 py-3.5 border-b border-[var(--border-default)] bg-[var(--surface-alt)] flex items-center justify-between shrink-0">
+                <h3 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[var(--accent-blue)]" />
                   <span>{editingKb.id ? 'แก้ไขข้อมูลคลังความรู้' : 'เพิ่มข้อมูลใหม่เข้าคลังความรู้'}</span>
                 </h3>
                 <button
                   type="button"
                   onClick={() => setEditingKb(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+                  className="p-1.5 rounded-[4px] text-[var(--text-secondary)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-alt)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -4285,28 +4275,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <form onSubmit={handleSaveKb} className="flex flex-col flex-1 overflow-hidden">
                 <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 overscroll-contain">
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">หัวข้อความรู้</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">หัวข้อความรู้</label>
                     <input
                       type="text"
                       value={editingKb.title || ''}
                       onChange={(e) => setEditingKb({ ...editingKb, title: e.target.value })}
                       required
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">หมวดหมู่</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">หมวดหมู่</label>
                       <input
                         type="text"
                         value={editingKb.category || ''}
                         onChange={(e) => setEditingKb({ ...editingKb, category: e.target.value })}
                         required
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ประเภทที่มา</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ประเภทที่มา</label>
                       <select
                         value={editingKb.sourceType || 'raw_text'}
                         onChange={(e) =>
@@ -4315,7 +4305,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             sourceType: e.target.value as KnowledgeItem['sourceType'],
                           })
                         }
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       >
                         <option value="raw_text">ข้อความดิบ (Raw Text)</option>
                         <option value="url">ลิงก์ URL</option>
@@ -4325,39 +4315,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">เนื้อหาความรู้</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">เนื้อหาความรู้</label>
                     <textarea
                       rows={4}
                       value={editingKb.content || ''}
                       onChange={(e) => setEditingKb({ ...editingKb, content: e.target.value })}
                       required
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white leading-relaxed outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] leading-relaxed outline-none focus:border-[var(--accent-blue)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">
                       URL อ้างอิง (ถ้ามี)
                     </label>
                     <input
                       type="url"
                       value={editingKb.sourceUrl || ''}
                       onChange={(e) => setEditingKb({ ...editingKb, sourceUrl: e.target.value })}
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                       placeholder="https://..."
                     />
                   </div>
                 </div>
-                <div className="px-5 py-3 border-t border-cyan-500/25 bg-[#040e28] flex justify-end gap-2 shrink-0">
+                <div className="px-5 py-3 border-t border-[var(--border-default)] bg-[var(--surface-alt)] flex justify-end gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setEditingKb(null)}
-                    className="px-4 py-2 text-xs text-slate-400 hover:text-white rounded-xl border border-slate-750"
+                    className="px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-heading)] rounded-[8px] border border-[var(--border-default)]"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold shadow-md shadow-cyan-500/20"
+                    className="px-5 py-2 rounded-[8px] bg-[var(--accent-blue)] hover:bg-cyan-300 text-white text-xs font-medium"
                   >
                     บันทึกข้อมูล
                   </button>
@@ -4370,18 +4360,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* Modal: Edit Published Work */}
         {editingWork && (
           <div
-            className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
+            className="fixed inset-0 dialog-backdrop flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
           >
-            <div className="w-full max-w-lg max-h-[92vh] bg-gradient-to-b from-[#091b48] via-[#07153b] to-[#040e28] border border-cyan-400/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden my-auto ring-1 ring-cyan-500/20">
-              <div className="px-5 py-3.5 border-b border-cyan-500/25 bg-[#05112f] flex items-center justify-between shrink-0">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Film className="w-4 h-4 text-cyan-400" />
+            <div className="w-full max-w-lg max-h-[92vh] bg-[var(--surface-bg)] border border-[var(--border-default)] rounded-[8px] flex flex-col overflow-hidden my-auto">
+              <div className="px-5 py-3.5 border-b border-[var(--border-default)] bg-[var(--surface-alt)] flex items-center justify-between shrink-0">
+                <h3 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                  <Film className="w-4 h-4 text-[var(--accent-blue)]" />
                   <span>{editingWork.id ? 'แก้ไขผลงานเผยแพร่' : 'เพิ่มผลงานเผยแพร่ใหม่'}</span>
                 </h3>
                 <button
                   type="button"
                   onClick={() => setEditingWork(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+                  className="p-1.5 rounded-[4px] text-[var(--text-secondary)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-alt)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -4389,28 +4379,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <form onSubmit={handleSaveWork} className="flex flex-col flex-1 overflow-hidden">
                 <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 overscroll-contain">
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ชื่อผลงาน / ข่าว</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ชื่อผลงาน / ข่าว</label>
                     <input
                       type="text"
                       value={editingWork.title || ''}
                       onChange={(e) => setEditingWork({ ...editingWork, title: e.target.value })}
                       required
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">หมวดหมู่</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">หมวดหมู่</label>
                       <input
                         type="text"
                         value={editingWork.category || ''}
                         onChange={(e) => setEditingWork({ ...editingWork, category: e.target.value })}
                         required
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">รูปแบบสื่อ (Media Type)</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">รูปแบบสื่อ (Media Type)</label>
                       <select
                         value={editingWork.mediaType || 'photo'}
                         onChange={(e) => {
@@ -4430,7 +4420,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   : editingWork.resolution,
                           });
                         }}
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       >
                         <option value="photo">📷 ภาพนิ่ง (Photo)</option>
                         <option value="infographic">📊 อินโฟกราฟิก (Infographic)</option>
@@ -4441,7 +4431,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">สัดส่วนหน้าจอ (Layout)</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">สัดส่วนหน้าจอ (Layout)</label>
                       <select
                         value={
                           editingWork.resolution ||
@@ -4457,7 +4447,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             resolution: e.target.value as PublishedWork['resolution'],
                           })
                         }
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       >
                         <option value="9:16">📱 9:16 คลิปสั้นแนวตั้ง (Reels/Shorts)</option>
                         <option value="16:9">🎬 16:9 แนวนอน HD</option>
@@ -4467,28 +4457,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ป้ายกำกับ (Badge)</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ป้ายกำกับ (Badge)</label>
                       <input
                         type="text"
                         value={editingWork.badge || ''}
                         onChange={(e) => setEditingWork({ ...editingWork, badge: e.target.value })}
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                         placeholder="เช่น 🎬 YouTube Shorts, 📷 ภาพนิ่ง"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">วันที่เผยแพร่ (จัดกลุ่มรายเดือน)</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">วันที่เผยแพร่ (จัดกลุ่มรายเดือน)</label>
                       <input
                         type="date"
                         value={editingWork.publishDate || new Date().toISOString().split('T')[0]}
                         onChange={(e) => setEditingWork({ ...editingWork, publishDate: e.target.value })}
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                       />
                     </div>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#030d26]/80 border border-amber-500/25 space-y-2.5">
+                  <div className="p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-2.5">
                     <div>
-                      <label className="block text-[11px] text-amber-300 mb-1 font-semibold">
+                      <label className="block text-[11px] text-[#B45309] dark:text-[#FBBF24] mb-1 font-semibold">
                         เชื่อมโยงกับกลุ่มงานในโครงสร้างสำนัก (ไม่บังคับ)
                       </label>
                       <select
@@ -4500,7 +4490,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             missionIndexes: [],
                           })
                         }
-                        className="w-full px-3 py-2 bg-[#040e28] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       >
                         <option value="">-- ไม่ระบุกลุ่มงาน (แสดงเฉพาะในคลังสื่อ) --</option>
                         {BUREAU_GROUPS_WITH_WORKS.map((g) => (
@@ -4512,7 +4502,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                     {editingWork.bureauGroup && (
                       <div className="space-y-1.5">
-                        <span className="block text-[10px] text-slate-300 font-semibold">
+                        <span className="block text-xs text-[var(--text-body)] font-semibold">
                           แท็กภารกิจที่เกี่ยวข้อง:
                         </span>
                         <div className="space-y-1">
@@ -4522,7 +4512,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             return (
                               <label
                                 key={mNum}
-                                className="flex items-start gap-2 text-[11px] text-slate-200 cursor-pointer hover:text-white"
+                                className="flex items-start gap-2 text-[11px] text-[var(--text-body)] cursor-pointer hover:text-[var(--text-heading)]"
                               >
                                 <input
                                   type="checkbox"
@@ -4537,7 +4527,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   className="mt-0.5 accent-amber-400"
                                 />
                                 <span>
-                                  <strong className="text-amber-300">{mNum}.</strong> {mText}
+                                  <strong className="text-[#B45309] dark:text-[#FBBF24]">{mNum}.</strong> {mText}
                                 </span>
                               </label>
                             );
@@ -4547,17 +4537,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     )}
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">คำอธิบายรายละเอียด</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">คำอธิบายรายละเอียด</label>
                     <textarea
                       rows={3}
                       value={editingWork.description || ''}
                       onChange={(e) => setEditingWork({ ...editingWork, description: e.target.value })}
                       required
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 leading-relaxed"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] leading-relaxed"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ลิงก์ผลงาน (URL)</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ลิงก์ผลงาน (URL)</label>
                     <input
                       type="url"
                       value={editingWork.linkUrl || ''}
@@ -4573,18 +4563,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         });
                       }}
                       required
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                       placeholder="https://..."
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">รูป Thumbnail URL</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">รูป Thumbnail URL</label>
                     <input
                       type="text"
                       value={editingWork.imageUrl || ''}
                       onChange={(e) => setEditingWork({ ...editingWork, imageUrl: e.target.value })}
                       required
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                     />
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       <button
@@ -4596,7 +4586,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             mediaType: 'photo',
                           })
                         }
-                        className="text-[10px] px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/25 cursor-pointer"
+                        className="text-xs px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] border border-[var(--border-default)] hover:bg-[var(--border-default)] cursor-pointer"
                       >
                         📷 ภาพนิ่ง: คณะผู้ตรวจการ สตง.
                       </button>
@@ -4609,7 +4599,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             mediaType: 'infographic',
                           })
                         }
-                        className="text-[10px] px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-400/30 hover:bg-amber-500/25 cursor-pointer"
+                        className="text-xs px-2.5 py-1 rounded-[4px] bg-[var(--accent-blue)]/15 text-white border border-[var(--border-default)] hover:bg-[var(--accent-blue-hover)]/25 cursor-pointer"
                       >
                         📊 Infographic สรุปงบประมาณ
                       </button>
@@ -4622,24 +4612,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             mediaType: 'video',
                           })
                         }
-                        className="text-[10px] px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-400/30 hover:bg-rose-500/25 cursor-pointer"
+                        className="text-xs px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] text-[#DC2626] dark:text-[#F87171] border border-[var(--border-default)] hover:bg-[var(--border-default)] cursor-pointer"
                       >
                         🎬 สตูดิโอวิดีโอ สตง.
                       </button>
                     </div>
                   </div>
                 </div>
-                <div className="px-5 py-3 border-t border-cyan-500/25 bg-[#040e28] flex justify-end gap-2 shrink-0">
+                <div className="px-5 py-3 border-t border-[var(--border-default)] bg-[var(--surface-alt)] flex justify-end gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setEditingWork(null)}
-                    className="px-4 py-2 text-xs text-slate-400 hover:text-white rounded-xl border border-slate-750"
+                    className="px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-heading)] rounded-[8px] border border-[var(--border-default)]"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold shadow-md shadow-cyan-500/20"
+                    className="px-5 py-2 rounded-[8px] bg-[var(--accent-blue)] hover:bg-cyan-300 text-white text-xs font-medium"
                   >
                     บันทึกผลงาน
                   </button>
@@ -4670,23 +4660,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           return (
             <div
               onClick={() => setPreviewWork(null)}
-              className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
+              className="fixed inset-0 dialog-backdrop flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-3xl max-h-[92vh] bg-gradient-to-b from-[#091b48] via-[#07153b] to-[#040e28] border border-cyan-400/45 rounded-2xl shadow-2xl flex flex-col overflow-hidden my-auto ring-1 ring-cyan-500/20"
+                className="w-full max-w-3xl max-h-[92vh] bg-[var(--surface-bg)] border border-[var(--border-default)] rounded-[8px] flex flex-col overflow-hidden my-auto"
               >
                 {/* Preview Header */}
-                <div className="px-5 py-3.5 border-b border-cyan-500/25 bg-[#05112f] flex items-center justify-between gap-3 shrink-0">
+                <div className="px-5 py-3.5 border-b border-[var(--border-default)] bg-[var(--surface-alt)] flex items-center justify-between gap-3 shrink-0">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className={`px-2.5 py-0.5 rounded-md border text-[11px] font-semibold ${previewTypeMeta.badgeClass}`}>
+                    <span className={`px-2.5 py-0.5 rounded-md border text-[11px] font-semibold ${previewTypeMeta.badgeClass} `}>
                       {previewTypeMeta.label}
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-[11px] font-medium text-cyan-200 truncate">
+                    <span className="px-2.5 py-0.5 rounded-md bg-[var(--accent-blue)]/15 border border-[var(--border-default)] text-[11px] font-medium text-white truncate">
                       {previewWork.category}
                     </span>
                     {previewWork.badge && (
-                      <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[11px] text-amber-300">
+                      <span className="px-2 py-0.5 rounded-md bg-[var(--accent-blue)]/15 border border-[var(--border-default)] text-[11px] text-white">
                         {previewWork.badge}
                       </span>
                     )}
@@ -4694,7 +4684,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewWork(null)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+                    className="p-1.5 rounded-[4px] text-[var(--text-secondary)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-alt)] shrink-0 cursor-pointer"
                     title="ปิดหน้าต่าง"
                   >
                     <X className="w-4 h-4" />
@@ -4704,7 +4694,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {/* Preview Body */}
                 <div className="overflow-y-auto flex-1 overscroll-contain">
                   {/* Media Viewer Stage */}
-                  <div className="relative w-full bg-black/70 border-b border-cyan-500/20">
+                  <div className="relative w-full bg-black/70 border-b border-[var(--border-default)]">
                     {ytEmbedUrl ? (
                       <div className="aspect-video w-full">
                         <iframe
@@ -4742,7 +4732,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             href={normalizedExternalUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold shadow-xl transition-all"
+                            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-medium transition-all"
                           >
                             <Play className="w-3.5 h-3.5 fill-white" />
                             <span>เปิดเล่นคลิปวิดีโอต้นฉบับ</span>
@@ -4756,55 +4746,55 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {/* Full Details */}
                   <div className="p-5 space-y-4">
                     <div>
-                      <h3 className="text-base sm:text-lg font-bold text-white leading-snug">
+                      <h3 className="text-base sm:text-lg font-medium text-[var(--text-heading)] leading-snug">
                         {previewWork.title}
                       </h3>
 
-                      <div className="flex flex-wrap items-center gap-3 mt-2.5 text-xs text-slate-300">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#040e28] border border-cyan-500/20">
-                          <Calendar className="w-3.5 h-3.5 text-amber-400" />
+                      <div className="flex flex-wrap items-center gap-3 mt-2.5 text-xs text-[var(--text-body)]">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
+                          <Calendar className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
                           <span>เผยแพร่: {previewDateInfo.formattedDate} ({previewDateInfo.monthLabel})</span>
                         </span>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#040e28] border border-cyan-500/20">
-                          <Eye className="w-3.5 h-3.5 text-cyan-400" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
+                          <Eye className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
                           <span>เข้าชม {previewWork.views} ครั้ง</span>
                         </span>
                         {previewWork.duration && (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#040e28] border border-cyan-500/20">
-                            <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
+                            <Clock className="w-3.5 h-3.5 text-[#15803D] dark:text-[#4ADE80]" />
                             <span>ความยาว {previewWork.duration}</span>
                           </span>
                         )}
                         {previewWork.creator && (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#040e28] border border-cyan-500/20">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
                             <Building2 className="w-3.5 h-3.5 text-purple-400" />
                             <span>{previewWork.creator}</span>
                           </span>
                         )}
                         {previewWork.bureauGroup && (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-400/30 text-amber-200">
-                            <Tag className="w-3.5 h-3.5 text-amber-400" />
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[var(--accent-blue)]/10 border border-[var(--border-default)] text-white">
+                            <Tag className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
                             <span>{getBureauGroupLabel(previewWork.bureauGroup)}</span>
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <div className="p-4 rounded-xl bg-[#030d26]/90 border border-cyan-500/20 space-y-1.5">
-                      <div className="text-[11px] font-semibold text-cyan-300 flex items-center gap-1.5">
+                    <div className="p-4 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-1.5">
+                      <div className="text-[11px] font-semibold text-[var(--accent-blue)] flex items-center gap-1.5">
                         <FileText className="w-3.5 h-3.5" />
                         <span>รายละเอียดข่าว / ข้อมูลงาน</span>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                      <p className="text-xs sm:text-sm text-[var(--text-body)] leading-relaxed whitespace-pre-line">
                         {previewWork.description || 'ไม่มีคำอธิบายเพิ่มเติม'}
                       </p>
                     </div>
 
                     {normalizedExternalUrl && (
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-[#030d26]/70 border border-slate-700/70">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
                         <div className="flex items-center gap-2 min-w-0">
-                          <LinkIcon className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                          <span className="text-[11px] font-mono text-slate-300 truncate">
+                          <LinkIcon className="w-3.5 h-3.5 text-[var(--accent-blue)] shrink-0" />
+                          <span className="text-[11px] font-mono text-[var(--text-body)] truncate">
                             {normalizedExternalUrl}
                           </span>
                         </div>
@@ -4812,7 +4802,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           href={normalizedExternalUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition-colors"
+                          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-xs font-medium transition-colors"
                         >
                           <span>เปิดลิงก์ต้นฉบับ</span>
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -4823,20 +4813,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 {/* Preview Footer Actions */}
-                <div className="px-5 py-3.5 border-t border-cyan-500/25 bg-[#040e28] flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="px-5 py-3.5 border-t border-[var(--border-default)] bg-[var(--surface-alt)] flex flex-wrap items-center justify-between gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => toggleWorkSelection(previewWork.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] border text-xs font-semibold transition-colors cursor-pointer ${
                       isSelectedForDelete
-                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                        : 'bg-[#030d26] border-cyan-500/30 text-slate-300 hover:text-white hover:border-amber-400/60'
-                    }`}
+                        ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white'
+                        : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-body)] hover:text-[var(--text-heading)] hover:border-[var(--border-default)]'
+                    } `}
                   >
                     {isSelectedForDelete ? (
-                      <CheckSquare className="w-3.5 h-3.5 text-amber-300" />
+                      <CheckSquare className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
                     ) : (
-                      <Square className="w-3.5 h-3.5 text-cyan-400" />
+                      <Square className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
                     )}
                     <span>{isSelectedForDelete ? 'เลือกไว้ลบแล้ว' : 'เลือกเพื่อลบ'}</span>
                   </button>
@@ -4849,7 +4839,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setPreviewWork(null);
                         handleDeleteWork(targetId);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[var(--surface-alt)] hover:bg-[var(--border-default)] border border-[var(--border-default)] text-[#DC2626] dark:text-[#F87171] text-xs font-semibold cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>ลบรายการนี้</span>
@@ -4860,7 +4850,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setEditingWork(previewWork);
                         setPreviewWork(null);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[4px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-xs font-medium cursor-pointer"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                       <span>แก้ไขข้อมูล</span>
@@ -4868,7 +4858,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setPreviewWork(null)}
-                      className="px-4 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 hover:text-white hover:bg-white/5 cursor-pointer"
+                      className="px-4 py-1.5 rounded-[4px] border border-[var(--border-default)] text-xs text-[var(--text-body)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-alt)] cursor-pointer"
                     >
                       ปิด
                     </button>
@@ -4882,18 +4872,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* Modal: Edit Viral Clip */}
         {editingClip && (
           <div
-            className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
+            className="fixed inset-0 dialog-backdrop flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
           >
-            <div className="w-full max-w-lg max-h-[92vh] bg-gradient-to-b from-[#091b48] via-[#07153b] to-[#040e28] border border-cyan-400/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden my-auto ring-1 ring-cyan-500/20">
-              <div className="px-5 py-3.5 border-b border-cyan-500/25 bg-[#05112f] flex items-center justify-between shrink-0">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Film className="w-4 h-4 text-cyan-400" />
+            <div className="w-full max-w-lg max-h-[92vh] bg-[var(--surface-bg)] border border-[var(--border-default)] rounded-[8px] flex flex-col overflow-hidden my-auto">
+              <div className="px-5 py-3.5 border-b border-[var(--border-default)] bg-[var(--surface-alt)] flex items-center justify-between shrink-0">
+                <h3 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                  <Film className="w-4 h-4 text-[var(--accent-blue)]" />
                   <span>{editingClip.id ? 'แก้ไขคลิปวิดีโอ' : 'เพิ่มคลิปวิดีโอใหม่'}</span>
                 </h3>
                 <button
                   type="button"
                   onClick={() => setEditingClip(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+                  className="p-1.5 rounded-[4px] text-[var(--text-secondary)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-alt)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -4901,84 +4891,84 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <form onSubmit={handleSaveClip} className="flex flex-col flex-1 overflow-hidden">
                 <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 overscroll-contain">
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ชื่อคลิปวิดีโอ</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ชื่อคลิปวิดีโอ</label>
                     <input
                       type="text"
                       value={editingClip.title || ''}
                       onChange={(e) => setEditingClip({ ...editingClip, title: e.target.value })}
                       required
                       placeholder="เช่น รายงานพิเศษ: เบื้องหลังภารกิจตรวจเงินแผ่นดิน"
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ผู้จัดทำ / ช่อง</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ผู้จัดทำ / ช่อง</label>
                       <input
                         type="text"
                         value={editingClip.creator || ''}
                         onChange={(e) => setEditingClip({ ...editingClip, creator: e.target.value })}
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ความยาวคลิป</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ความยาวคลิป</label>
                       <input
                         type="text"
                         value={editingClip.duration || ''}
                         onChange={(e) => setEditingClip({ ...editingClip, duration: e.target.value })}
                         placeholder="เช่น 02:45"
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                       />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ยอดวิวที่แสดง</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ยอดวิวที่แสดง</label>
                       <input
                         type="text"
                         value={editingClip.views || ''}
                         onChange={(e) => setEditingClip({ ...editingClip, views: e.target.value })}
                         placeholder="เช่น 150K"
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ไฮไลท์ / คำโปรย</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ไฮไลท์ / คำโปรย</label>
                       <input
                         type="text"
                         value={editingClip.highlight || ''}
                         onChange={(e) => setEditingClip({ ...editingClip, highlight: e.target.value })}
                         placeholder="เช่น คลิปไวรัลยอดนิยม"
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ลิงก์วิดีโอ (YouTube URL)</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ลิงก์วิดีโอ (YouTube URL)</label>
                     <input
                       type="url"
                       value={editingClip.linkUrl || ''}
                       onChange={(e) => setEditingClip({ ...editingClip, linkUrl: e.target.value })}
                       required
                       placeholder="https://www.youtube.com/watch?v=..."
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">URL ภาพ Thumbnail</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">URL ภาพ Thumbnail</label>
                     <input
                       type="text"
                       value={editingClip.thumbnail || ''}
                       onChange={(e) => setEditingClip({ ...editingClip, thumbnail: e.target.value })}
                       required
                       placeholder="/src/assets/images/... หรือ https://..."
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                     />
                   </div>
-                  <div className="p-3 rounded-xl bg-[#030d26]/80 border border-amber-500/25 space-y-2.5">
+                  <div className="p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-2.5">
                     <div>
-                      <label className="block text-[11px] text-amber-300 mb-1 font-semibold">
+                      <label className="block text-[11px] text-[#B45309] dark:text-[#FBBF24] mb-1 font-semibold">
                         เชื่อมโยงเข้าหน้า "โครงสร้างและภารกิจ" (ไม่บังคับ)
                       </label>
                       <select
@@ -4990,7 +4980,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             missionIndexes: [],
                           })
                         }
-                        className="w-full px-3 py-2 bg-[#040e28] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-amber-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       >
                         <option value="">-- ไม่ระบุกลุ่มงาน (แสดงเฉพาะหมวดคลิปไวรัล) --</option>
                         {BUREAU_GROUPS_WITH_WORKS.map((g) => (
@@ -5002,7 +4992,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                     {editingClip.bureauGroup && (
                       <div className="space-y-1.5">
-                        <span className="block text-[10px] text-slate-300 font-semibold">
+                        <span className="block text-xs text-[var(--text-body)] font-semibold">
                           แท็กภารกิจที่เกี่ยวข้อง:
                         </span>
                         <div className="space-y-1">
@@ -5012,7 +5002,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             return (
                               <label
                                 key={mNum}
-                                className="flex items-start gap-2 text-[11px] text-slate-200 cursor-pointer hover:text-white"
+                                className="flex items-start gap-2 text-[11px] text-[var(--text-body)] cursor-pointer hover:text-[var(--text-heading)]"
                               >
                                 <input
                                   type="checkbox"
@@ -5027,7 +5017,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   className="mt-0.5 accent-amber-400"
                                 />
                                 <span>
-                                  <strong className="text-amber-300">{mNum}.</strong> {mText}
+                                  <strong className="text-[#B45309] dark:text-[#FBBF24]">{mNum}.</strong> {mText}
                                 </span>
                               </label>
                             );
@@ -5037,17 +5027,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     )}
                   </div>
                 </div>
-                <div className="px-5 py-3 border-t border-cyan-500/25 bg-[#040e28] flex justify-end gap-2 shrink-0">
+                <div className="px-5 py-3 border-t border-[var(--border-default)] bg-[var(--surface-alt)] flex justify-end gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setEditingClip(null)}
-                    className="px-4 py-2 text-xs text-slate-400 hover:text-white rounded-xl border border-slate-750"
+                    className="px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-heading)] rounded-[8px] border border-[var(--border-default)]"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold shadow-md shadow-cyan-500/20"
+                    className="px-5 py-2 rounded-[8px] bg-[var(--accent-blue)] hover:bg-cyan-300 text-white text-xs font-medium"
                   >
                     บันทึกคลิป
                   </button>
@@ -5060,20 +5050,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* Modal: Edit Milestone */}
         {editingMilestone && (
           <div
-            className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
+            className="fixed inset-0 dialog-backdrop flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn"
           >
-            <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-gradient-to-b from-[#0f172a] via-[#0b1020] to-[#070b16] border-2 border-rose-500/50 rounded-3xl p-5 sm:p-7 shadow-2xl text-left ring-1 ring-white/10">
-              <div className="flex items-center justify-between pb-3 mb-4 border-b border-rose-500/30">
+            <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[var(--surface-bg)] border border-[var(--border-default)] rounded-[12px] p-5 sm:p-7 text-left ring-white/10">
+              <div className="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-default)]">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-                  <h3 className="text-sm font-extrabold text-white">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" />
+                  <h3 className="text-sm font-semibold text-[var(--text-heading)]">
                     {editingMilestone.id ? 'แก้ไขโหนดไทม์ไลน์ 3D อาคาร สตง.' : 'เพิ่มโหนดไทม์ไลน์ 3D ใหม่'}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setEditingMilestone(null)}
-                  className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+                  className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-heading)] rounded-[4px] hover:bg-[var(--surface-alt)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -5081,9 +5071,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <form onSubmit={handleSaveMilestone} className="space-y-4 text-xs">
                 {/* Row 1: 3D Block Label & Color Accent */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-2xl bg-[#070d1d] border border-slate-700">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-[8px] bg-[#070d1d] border border-[var(--border-default)]">
                   <div>
-                    <label className="block text-[11px] font-bold text-rose-300 mb-1">
+                    <label className="block text-[11px] font-medium text-[#DC2626] dark:text-[#F87171] mb-1">
                       ข้อความบนบล็อก 3D (ปี/ช่วง)
                     </label>
                     <input
@@ -5093,12 +5083,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setEditingMilestone({ ...editingMilestone, shortTitle: e.target.value })
                       }
                       placeholder="เช่น 2024, 2025 หรือ ระยะที่ 1"
-                      className="w-full px-3 py-2 bg-[#040814] border border-rose-500/40 rounded-xl text-white font-mono font-bold"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)] font-mono font-medium"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-medium text-[var(--text-body)] mb-1">
                       โทนสีบล็อก 3D (Color)
                     </label>
                     <select
@@ -5106,7 +5096,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onChange={(e) =>
                         setEditingMilestone({ ...editingMilestone, colorAccent: e.target.value })
                       }
-                      className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white font-medium"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)] font-medium"
                     >
                       <option value="orange">🟧 ส้ม (Orange - เหมือนแบบ Visme)</option>
                       <option value="amber">🟨 ทอง / อำพัน (Amber)</option>
@@ -5119,7 +5109,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-medium text-[var(--text-body)] mb-1">
                       ไอคอนบนโหนด (Icon)
                     </label>
                     <select
@@ -5127,7 +5117,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onChange={(e) =>
                         setEditingMilestone({ ...editingMilestone, icon: e.target.value })
                       }
-                      className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white font-medium"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)] font-medium"
                     >
                       <option value="lightbulb">💡 หลอดไฟ (ตรวจพบ / ความคิด)</option>
                       <option value="building">🏢 อาคาร (ตรวจสอบโครงสร้าง)</option>
@@ -5144,7 +5134,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {/* Row 2: Date, Time, Phase, Status */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1">วันที่แสดง</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1">วันที่แสดง</label>
                     <input
                       type="text"
                       value={editingMilestone.date || ''}
@@ -5153,11 +5143,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }
                       placeholder="เช่น 28 กันยายน 2569"
                       required
-                      className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1">เวลา</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1">เวลา</label>
                     <input
                       type="text"
                       value={editingMilestone.time || ''}
@@ -5165,11 +5155,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setEditingMilestone({ ...editingMilestone, time: e.target.value })
                       }
                       placeholder="เช่น 09:30 น. หรือ ล่าสุด"
-                      className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1">ขั้นตอน / เฟส</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1">ขั้นตอน / เฟส</label>
                     <input
                       type="text"
                       value={editingMilestone.phase || ''}
@@ -5178,17 +5168,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }
                       placeholder="เช่น วิศวกรรม วสท."
                       required
-                      className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1">สถานะ</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1">สถานะ</label>
                     <select
                       value={editingMilestone.status || 'ดำเนินการ'}
                       onChange={(e) =>
                         setEditingMilestone({ ...editingMilestone, status: e.target.value })
                       }
-                      className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)]"
                     >
                       <option value="ตรวจสอบแล้ว">ตรวจสอบแล้ว (ปลอดภัย)</option>
                       <option value="ดำเนินการแล้ว">ดำเนินการแล้ว</option>
@@ -5201,7 +5191,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 {/* Row 3: Title (Concise) */}
                 <div>
-                  <label className="block text-[11px] font-bold text-white mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--text-heading)] mb-1">
                     หัวข้อเหตุการณ์ (ข้อความกระชับบนไทม์ไลน์)
                   </label>
                   <input
@@ -5212,13 +5202,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     }
                     placeholder="หัวข้อกระชับ 1-2 บรรทัด"
                     required
-                    className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white font-semibold"
+                    className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)] font-semibold"
                   />
                 </div>
 
                 {/* Row 4: Short Description (Concise on Timeline) */}
                 <div>
-                  <label className="block text-[11px] text-slate-300 mb-1">
+                  <label className="block text-[11px] text-[var(--text-body)] mb-1">
                     คำอธิบายย่อ (แสดงบนไทม์ไลน์ กระชับ 1-2 บรรทัด)
                   </label>
                   <textarea
@@ -5229,13 +5219,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     }
                     placeholder="คำอธิบายสรุปสั้นๆ สำหรับแสดงบนโหนดไทม์ไลน์"
                     required
-                    className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white"
+                    className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)]"
                   />
                 </div>
 
                 {/* Row 5: Full Official Statement (Displayed in Card Modal) */}
                 <div>
-                  <label className="block text-[11px] font-bold text-rose-300 mb-1">
+                  <label className="block text-[11px] font-medium text-[#DC2626] dark:text-[#F87171] mb-1">
                     แถลงการณ์และรายงานข้อเท็จจริงฉบับสมบูรณ์ (แสดงในการ์ดรายละเอียดเมื่อคลิก)
                   </label>
                   <textarea
@@ -5245,14 +5235,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       setEditingMilestone({ ...editingMilestone, fullStatement: e.target.value })
                     }
                     placeholder="ใส่เนื้อหารายละเอียดครบถ้วน เช่น ข้อเท็จจริง มาตรการความปลอดภัย แผนเผชิญเหตุ..."
-                    className="w-full px-3 py-2 bg-[#040814] border border-rose-500/30 rounded-xl text-white leading-relaxed"
+                    className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)] leading-relaxed"
                   />
                 </div>
 
                 {/* Row 6: Media Selection (Photo or Video) */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-2xl bg-[#070d1d] border border-slate-700">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-[8px] bg-[#070d1d] border border-[var(--border-default)]">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                    <label className="block text-[11px] font-medium text-[var(--text-body)] mb-1">
                       ชนิดสื่อมีเดีย (Media)
                     </label>
                     <select
@@ -5263,7 +5253,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           mediaType: e.target.value as 'photo' | 'video',
                         })
                       }
-                      className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)]"
                     >
                       <option value="photo">📷 ภาพนิ่ง (Photo / Infographic)</option>
                       <option value="video">🎬 วิดีโอคลิป (Video / YouTube)</option>
@@ -5271,7 +5261,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] text-slate-300 mb-1">
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1">
                       {editingMilestone.mediaType === 'video'
                         ? 'URL วิดีโอ (YouTube เช่น https://www.youtube.com/watch?v=...)'
                         : 'URL ภาพถ่าย (เช่น /src/assets/images/... หรือ URL รูปภาพ)'}
@@ -5284,7 +5274,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           setEditingMilestone({ ...editingMilestone, videoUrl: e.target.value })
                         }
                         placeholder="https://www.youtube.com/watch?v=..."
-                        className="w-full px-3 py-2 bg-[#040814] border border-blue-500/40 rounded-xl text-white font-mono"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)] font-mono"
                       />
                     ) : (
                       <input
@@ -5294,7 +5284,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           setEditingMilestone({ ...editingMilestone, imageUrl: e.target.value })
                         }
                         placeholder="/src/assets/images/... หรือ https://..."
-                        className="w-full px-3 py-2 bg-[#040814] border border-amber-500/40 rounded-xl text-white font-mono"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)] font-mono"
                       />
                     )}
                   </div>
@@ -5303,7 +5293,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 {/* Row 7: Engineering Verification & Reference Links */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1">
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1">
                       รายละเอียดการตรวจวัดทางวิศวกรรม (วสท.)
                     </label>
                     <textarea
@@ -5316,13 +5306,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         })
                       }
                       placeholder="เช่น ตรวจวัด Tiltmeter 24 จุด อัตราขยับตัว 0.00 มม."
-                      className="w-full px-3 py-2 bg-[#040814] border border-slate-700 rounded-xl text-white font-mono"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)] font-mono"
                     />
                   </div>
 
                   <div className="space-y-2">
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1">
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1">
                         ชื่อเอกสารอ้างอิงทางการ (Reference Title)
                       </label>
                       <input
@@ -5335,11 +5325,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           })
                         }
                         placeholder="เช่น แถลงการณ์ สตง. ฉบับที่ 1/2569"
-                        className="w-full px-3 py-1.5 bg-[#040814] border border-slate-700 rounded-xl text-white"
+                        className="w-full px-3 py-1.5 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1">
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1">
                         ลิงก์เอกสารอ้างอิง (Reference URL)
                       </label>
                       <input
@@ -5352,24 +5342,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           })
                         }
                         placeholder="https://..."
-                        className="w-full px-3 py-1.5 bg-[#040814] border border-slate-700 rounded-xl text-white font-mono"
+                        className="w-full px-3 py-1.5 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-[var(--text-heading)] font-mono"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+                <div className="flex justify-end gap-3 pt-3 border-t border-[var(--border-default)]">
                   <button
                     type="button"
                     onClick={() => setEditingMilestone(null)}
-                    className="px-4 py-2 text-xs text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+                    className="px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-heading)] rounded-[8px] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-slate-950 text-xs font-bold transition-all shadow-[0_0_15px_rgba(244,63,94,0.4)] cursor-pointer"
+                    className="px-5 py-2 rounded-[8px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-medium transition-all cursor-pointer"
                   >
                     บันทึกช่วงไทม์ไลน์
                   </button>
@@ -5387,17 +5377,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         />
         {/* Modal: Edit Bureau Group Work */}
         {editingGroupWork && (
-          <div className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn">
-            <div className="w-full max-w-lg max-h-[92vh] bg-gradient-to-b from-[#091b48] via-[#07153b] to-[#040e28] border border-amber-400/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden my-auto ring-1 ring-amber-500/20">
-              <div className="px-5 py-3.5 border-b border-amber-500/25 bg-[#05112f] flex items-center justify-between shrink-0">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Network className="w-4 h-4 text-amber-400" />
+          <div className="fixed inset-0 dialog-backdrop flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn">
+            <div className="w-full max-w-lg max-h-[92vh] bg-[var(--surface-bg)] border border-[var(--border-default)] rounded-[8px] flex flex-col overflow-hidden my-auto">
+              <div className="px-5 py-3.5 border-b border-[var(--border-default)] bg-[var(--surface-alt)] flex items-center justify-between shrink-0">
+                <h3 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                  <Network className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24]" />
                   <span>{editingGroupWork.id ? 'แก้ไขผลงานกลุ่มงาน' : 'เพิ่มผลงานกลุ่มงานใหม่'}</span>
                 </h3>
                 <button
                   type="button"
                   onClick={() => setEditingGroupWork(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+                  className="p-1.5 rounded-[4px] text-[var(--text-secondary)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-alt)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -5405,7 +5395,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <form onSubmit={handleSaveGroupWork} className="flex flex-col flex-1 overflow-hidden">
                 <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 overscroll-contain">
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">กลุ่มงานเจ้าของผลงาน</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">กลุ่มงานเจ้าของผลงาน</label>
                     <select
                       value={editingGroupWork.groupId || 'group-media-relations'}
                       onChange={(e) =>
@@ -5416,7 +5406,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         })
                       }
                       required
-                      className="w-full px-3 py-2 bg-[#030d26] border border-amber-500/30 rounded-xl text-xs text-white outline-none focus:border-amber-400"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                     >
                       {BUREAU_GROUPS_WITH_WORKS.map((g) => (
                         <option key={g.id} value={g.id}>
@@ -5427,8 +5417,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   {/* Mission Tags Selection */}
-                  <div className="p-3 rounded-xl bg-[#030d26]/90 border border-amber-400/25 space-y-2">
-                    <span className="block text-[11px] text-amber-300 font-semibold">
+                  <div className="p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-2">
+                    <span className="block text-[11px] text-[#B45309] dark:text-[#FBBF24] font-semibold">
                       แท็กภารกิจที่เกี่ยวข้องของกลุ่มนี้ (เพื่อให้ผู้ชมกดกรองผลงานรายข้อได้)
                     </span>
                     <div className="space-y-1.5">
@@ -5439,7 +5429,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           return (
                             <label
                               key={mNum}
-                              className="flex items-start gap-2 text-[11px] text-slate-200 cursor-pointer hover:text-white"
+                              className="flex items-start gap-2 text-[11px] text-[var(--text-body)] cursor-pointer hover:text-[var(--text-heading)]"
                             >
                               <input
                                 type="checkbox"
@@ -5454,7 +5444,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 className="mt-0.5 accent-amber-400"
                               />
                               <span className="leading-relaxed">
-                                <strong className="text-amber-300">ภารกิจ {mNum}:</strong> {mText}
+                                <strong className="text-[#B45309] dark:text-[#FBBF24]">ภารกิจ {mNum}:</strong> {mText}
                               </span>
                             </label>
                           );
@@ -5464,20 +5454,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ชื่อผลงาน / กิจกรรม</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ชื่อผลงาน / กิจกรรม</label>
                     <input
                       type="text"
                       value={editingGroupWork.title || ''}
                       onChange={(e) => setEditingGroupWork({ ...editingGroupWork, title: e.target.value })}
                       required
                       placeholder="เช่น โครงการสื่อสารเชิงรุกเครือข่ายสื่อมวลชน"
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">รูปแบบสื่อ</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">รูปแบบสื่อ</label>
                       <select
                         value={editingGroupWork.mediaType || 'photo'}
                         onChange={(e) =>
@@ -5486,7 +5476,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             mediaType: e.target.value as GroupWorkItem['mediaType'],
                           })
                         }
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                       >
                         <option value="photo">📷 ภาพกิจกรรม (Photo)</option>
                         <option value="infographic">📊 อินโฟกราฟิก (Infographic)</option>
@@ -5495,43 +5485,43 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-300 mb-1 font-semibold">วันที่ผลงาน (YYYY-MM-DD)</label>
+                      <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">วันที่ผลงาน (YYYY-MM-DD)</label>
                       <input
                         type="text"
                         value={editingGroupWork.workDate || ''}
                         onChange={(e) => setEditingGroupWork({ ...editingGroupWork, workDate: e.target.value })}
                         required
                         placeholder="2026-10-15"
-                        className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                        className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ป้ายกำกับย่อย (Badge - ไม่บังคับ)</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ป้ายกำกับย่อย (Badge - ไม่บังคับ)</label>
                     <input
                       type="text"
                       value={editingGroupWork.badge || ''}
                       onChange={(e) => setEditingGroupWork({ ...editingGroupWork, badge: e.target.value })}
                       placeholder="เช่น สื่อมวลชนสัมพันธ์, Live Studio"
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">รายละเอียดผลงาน (แนะนำ 3–5 บรรทัด)</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">รายละเอียดผลงาน (แนะนำ 3–5 บรรทัด)</label>
                     <textarea
                       rows={3}
                       value={editingGroupWork.description || ''}
                       onChange={(e) => setEditingGroupWork({ ...editingGroupWork, description: e.target.value })}
                       required
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 leading-relaxed"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] leading-relaxed"
                     />
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-[11px] text-slate-300 font-semibold">ภาพปกผลงาน (Cover URL หรืออัปโหลด)</label>
+                      <label className="block text-[11px] text-[var(--text-body)] font-semibold">ภาพปกผลงาน (Cover URL หรืออัปโหลด)</label>
                       <input
                         ref={groupWorkImageInputRef}
                         type="file"
@@ -5543,7 +5533,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="button"
                         onClick={() => groupWorkImageInputRef.current?.click()}
                         disabled={isUploadingGroupWorkImage}
-                        className="text-[11px] px-2.5 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 cursor-pointer"
+                        className="text-[11px] px-2.5 py-0.5 rounded-[4px] bg-[var(--accent-blue)]/20 hover:bg-[var(--accent-blue-hover)]/30 text-white border border-[var(--border-default)] cursor-pointer"
                       >
                         {isUploadingGroupWorkImage ? 'กำลังบีบอัด...' : '📁 อัปโหลดภาพปก'}
                       </button>
@@ -5553,14 +5543,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       value={editingGroupWork.imageUrl || ''}
                       onChange={(e) => setEditingGroupWork({ ...editingGroupWork, imageUrl: e.target.value })}
                       required
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                     />
                   </div>
 
                   {/* Multi-Image Gallery Section (up to 5 additional photos) */}
-                  <div className="p-3 rounded-xl bg-[#030d26]/90 border border-cyan-500/25 space-y-2.5">
+                  <div className="p-3 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-cyan-300 font-semibold">
+                      <span className="text-[11px] text-[var(--accent-blue)] font-semibold">
                         ภาพประกอบเพิ่มเติม (Gallery {(editingGroupWork.galleryImages || []).length}/5 ภาพ)
                       </span>
                       <input
@@ -5577,7 +5567,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         disabled={
                           isUploadingGalleryImage || (editingGroupWork.galleryImages || []).length >= 5
                         }
-                        className="text-[11px] px-2.5 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 cursor-pointer disabled:opacity-50"
+                        className="text-[11px] px-2.5 py-0.5 rounded-[4px] bg-[var(--accent-blue)]/20 hover:bg-[var(--accent-blue-hover)]/30 text-white border border-[var(--border-default)] cursor-pointer disabled:opacity-50"
                       >
                         {isUploadingGalleryImage ? 'กำลังอัปโหลด...' : '+ อัปโหลดภาพชุด'}
                       </button>
@@ -5589,7 +5579,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         value={galleryUrlInput}
                         onChange={(e) => setGalleryUrlInput(e.target.value)}
                         placeholder="วางลิงก์ภาพเพิ่มเติม (https://...)"
-                        className="flex-1 px-2.5 py-1.5 bg-[#040e28] border border-cyan-500/30 rounded-lg text-[11px] text-white outline-none font-mono"
+                        className="flex-1 px-2.5 py-1.5 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[4px] text-[11px] text-[var(--text-heading)] outline-none font-mono"
                       />
                       <button
                         type="button"
@@ -5607,7 +5597,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           );
                           setGalleryUrlInput('');
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                        className="px-3 py-1.5 rounded-[4px] bg-[var(--accent-blue)]/20 hover:bg-[var(--accent-blue-hover)]/30 border border-[var(--border-default)] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-40"
                       >
                         เพิ่มลิงก์
                       </button>
@@ -5618,7 +5608,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {(editingGroupWork.galleryImages || []).map((imgUrl, idx) => (
                           <div
                             key={`${idx}-${imgUrl.slice(0, 20)}`}
-                            className="relative aspect-square rounded-lg overflow-hidden border border-white/15 bg-black/40 group"
+                            className="relative aspect-square rounded-[4px] overflow-hidden border border-white/15 bg-black/40 group"
                           >
                             <img
                               src={imgUrl}
@@ -5637,7 +5627,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     : prev
                                 );
                               }}
-                              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 hover:bg-[#B91C1C] text-white flex items-center justify-center cursor-pointer"
                               title="ลบภาพนี้"
                             >
                               <X className="w-3 h-3" />
@@ -5649,27 +5639,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-300 mb-1 font-semibold">ลิงก์เพิ่มเติม (URL หรือ #section - ไม่บังคับ)</label>
+                    <label className="block text-[11px] text-[var(--text-body)] mb-1 font-semibold">ลิงก์เพิ่มเติม (URL หรือ #section - ไม่บังคับ)</label>
                     <input
                       type="text"
                       value={editingGroupWork.linkUrl || ''}
                       onChange={(e) => setEditingGroupWork({ ...editingGroupWork, linkUrl: e.target.value })}
                       placeholder="https://... หรือ #published-works"
-                      className="w-full px-3 py-2 bg-[#030d26] border border-cyan-500/30 rounded-xl text-xs text-white outline-none focus:border-cyan-400 font-mono"
+                      className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] outline-none focus:border-[var(--accent-blue)] font-mono"
                     />
                   </div>
                 </div>
-                <div className="px-5 py-3 border-t border-amber-500/25 bg-[#040e28] flex justify-end gap-2 shrink-0">
+                <div className="px-5 py-3 border-t border-[var(--border-default)] bg-[var(--surface-alt)] flex justify-end gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setEditingGroupWork(null)}
-                    className="px-4 py-2 text-xs text-slate-400 hover:text-white rounded-xl border border-slate-700"
+                    className="px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-heading)] rounded-[8px] border border-[var(--border-default)]"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-md shadow-amber-500/20"
+                    className="px-5 py-2 rounded-[8px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-xs font-medium"
                   >
                     บันทึกผลงานกลุ่ม
                   </button>
