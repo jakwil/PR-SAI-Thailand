@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Calendar, Radio, Share2, Bell } from 'lucide-react';
-import { HeroStory, NewsSubscriber } from '../types';
+import { ChevronLeft, ChevronRight, Calendar, Radio, Share2 } from 'lucide-react';
+import { HeroStory } from '../types';
 import { ShareModal } from './ShareModal';
-import { SubscribeNewsModal } from './SubscribeNewsModal';
-import { saveNewsSubscriber } from '../firebase';
 import { playDigitalSound } from '../utils/audioEffects';
 import { useSiteTheme } from '../contexts/ThemeContext';
 
@@ -17,27 +15,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
   const [isPaused, setIsPaused] = useState(false);
   const [isInViewport, setIsInViewport] = useState(true);
   const [shareStory, setShareStory] = useState<HeroStory | null>(null);
-  const [subscribeStory, setSubscribeStory] = useState<HeroStory | null>(null);
   const heroContainerRef = useRef<HTMLDivElement>(null);
-
-  const handleSubscribeSubmit = async (sub: Omit<NewsSubscriber, 'id' | 'subscribedAt'>) => {
-    try {
-      const newSub: NewsSubscriber = {
-        ...sub,
-        id: `sub_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-        subscribedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      await saveNewsSubscriber(newSub);
-      await fetch('/api/subscribers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newSub),
-      }).catch(() => null);
-    } catch (err) {
-      console.warn('Subscription save notice:', err);
-    }
-  };
 
   const touchStartXRef = useRef<number | null>(null);
   const touchEndXRef = useRef<number | null>(null);
@@ -134,10 +112,10 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
           }`}
         />
 
-        {/* Main Carousel Display (Grid 12-cols) - ขยายภาพไปทางขวา 40% (lg:col-span-9) ข้อความชิดด้านบน - สูงขึ้น 15% */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 lg:h-[426px] xl:h-[455px] 2xl:h-[490px] items-stretch">
-          {/* Left Column: Image Slides with Dissolve Transition & 5% Slow Zoom (Ken Burns Effect) - สูงขึ้น 15% */}
-          <div className="lg:col-span-9 relative h-[242px] sm:h-[300px] md:h-[415px] lg:h-full overflow-hidden group">
+        {/* Main Carousel Display: Full-width 16:9 Image with Clean Text Area Below */}
+        <div className="flex flex-col w-full">
+          {/* Full-width 16:9 Image Stage */}
+          <div className="relative w-full aspect-video overflow-hidden group">
             {/* Dissolve Cross-Fade Layers for All Stories */}
             {validStories.map((story, idx) => {
               const isActive = idx === currentIndex;
@@ -177,34 +155,31 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
                       }}
                     />
 
-                    {/* Image Scrim */}
+                    {/* Minimal Bottom Edge Scrim for Clean Visual Depth */}
                     <div
-                      className={`absolute inset-0 pointer-events-none ${
+                      className={`absolute inset-x-0 bottom-0 h-20 pointer-events-none ${
                         isClean
-                          ? 'bg-gradient-to-t from-slate-900/35 via-transparent to-transparent lg:bg-none'
-                          : 'bg-gradient-to-t from-[#030d26] via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-transparent lg:to-[#030d26]/85'
+                          ? 'bg-gradient-to-t from-slate-900/20 to-transparent'
+                          : 'bg-gradient-to-t from-[#030d26]/65 to-transparent'
                       }`}
                     />
-                    {!isClean && (
-                      <div className="absolute inset-0 bg-amber-950/15 mix-blend-color-dodge pointer-events-none" />
-                    )}
                   </a>
                 </div>
               );
             })}
 
-            {/* Icon สำหรับกด ซ้าย-ขวา ด้านซ้ายและด้านขวาของภาพ hero */}
+            {/* Left / Right Navigation Buttons */}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 handlePrev();
               }}
-              className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-black/65 hover:bg-amber-500/40 border border-amber-400/60 text-amber-300 hover:text-white flex items-center justify-center backdrop-blur-md shadow-lg shadow-black/60 transition-transform active:scale-90 cursor-pointer"
+              className="absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-amber-500/40 border border-amber-400/60 text-amber-300 hover:text-white flex items-center justify-center backdrop-blur-md shadow-lg shadow-black/60 transition-transform active:scale-90 cursor-pointer"
               aria-label="ข่าวก่อนหน้า"
               title="ก่อนหน้า"
             >
-              <ChevronLeft className="w-4.5 h-4.5 stroke-[2.5]" />
+              <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
             </button>
 
             <button
@@ -213,167 +188,127 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
                 e.stopPropagation();
                 handleNext();
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-black/65 hover:bg-amber-500/40 border border-amber-400/60 text-amber-300 hover:text-white flex items-center justify-center backdrop-blur-md shadow-lg shadow-black/60 transition-transform active:scale-90 cursor-pointer"
+              className="absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-amber-500/40 border border-amber-400/60 text-amber-300 hover:text-white flex items-center justify-center backdrop-blur-md shadow-lg shadow-black/60 transition-transform active:scale-90 cursor-pointer"
               aria-label="ข่าวถัดไป"
               title="ถัดไป"
             >
-              <ChevronRight className="w-4.5 h-4.5 stroke-[2.5]" />
+              <ChevronRight className="w-5 h-5 stroke-[2.5]" />
             </button>
 
             {/* Badge Overlay (Top Left) */}
-            <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-30 pointer-events-none">
-              <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 text-[10px] font-bold tracking-wide shadow-md shadow-amber-500/30 flex items-center gap-1 font-mono">
-                <Radio className="w-2.5 h-2.5 animate-pulse text-slate-950" />
+            <div className="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-4 flex items-center gap-1.5 z-30 pointer-events-none">
+              <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 text-[10px] sm:text-xs font-bold tracking-wide shadow-md shadow-amber-500/30 flex items-center gap-1 font-mono">
+                <Radio className="w-2.5 h-2.5 sm:w-3 sm:h-3 animate-pulse text-slate-950" />
                 <span>{current.badge || 'ข่าวเด่น สตง.'}</span>
               </span>
-              <span className="px-2 py-0.5 rounded bg-[#020b1e]/90 border border-amber-400/40 text-amber-300 text-[10px] font-medium hidden xs:inline">
+              <span className="px-2 py-0.5 rounded bg-[#020b1e]/85 border border-amber-400/40 text-amber-300 text-[10px] sm:text-xs font-medium hidden sm:inline">
                 {current.category}
               </span>
             </div>
 
-            {/* Action Buttons Floating on Top-Right of Image */}
-            <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-30">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  playDigitalSound('select');
-                  setSubscribeStory(current);
-                }}
-                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 text-amber-300 hover:text-white border border-amber-400/70 text-[10px] sm:text-[11px] font-bold transition-all active:scale-95 whitespace-nowrap shadow-lg shadow-black/60 backdrop-blur-md cursor-pointer group/sub"
-                title="ติดตามข่าวสารเรื่องนี้ทางอีเมล"
-              >
-                <Bell className="w-3 h-3 text-amber-300 group-hover/sub:animate-bounce" />
-                <span>ติดตามข่าว</span>
-              </button>
-
+            {/* Share Action Button Floating on Top-Right of Image */}
+            <div className="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-4 flex items-center gap-1.5 z-30">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   setShareStory(current);
                 }}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-xl bg-[#040e2b]/85 hover:bg-amber-500/25 text-amber-300 hover:text-white border border-amber-400/40 text-[10px] sm:text-[11px] font-semibold transition-all active:scale-95 whitespace-nowrap shadow-md backdrop-blur-md cursor-pointer"
+                className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1 rounded-xl bg-[#040e2b]/80 hover:bg-amber-500/25 text-amber-200 hover:text-white border border-amber-400/40 text-[10px] sm:text-xs font-semibold transition-all active:scale-95 whitespace-nowrap shadow-md backdrop-blur-md cursor-pointer"
                 title="แชร์ข่าวนี้ไปยัง LINE / Facebook / X"
               >
                 <Share2 className="w-3 h-3 text-amber-400" />
                 <span>แชร์</span>
               </button>
             </div>
-
-            {/* Date Tag - ซ่อนบน Smartphone เพื่อความสะอาดตา */}
-            <div className="hidden sm:flex absolute bottom-2 left-2.5 text-[10px] text-amber-200 items-center gap-1 bg-black/75 px-2 py-0.5 rounded border border-amber-500/30 backdrop-blur-sm z-30 pointer-events-none">
-              <Calendar className="w-2.5 h-2.5 text-amber-400" />
-              <span>{current.date}</span>
-            </div>
           </div>
 
-          {/* Right Column: News Content */}
+          {/* Clean Text & Action Bar Directly Below the 16:9 Image */}
           <div
-            className={`lg:col-span-3 p-4 sm:p-5 md:max-lg:p-4 lg:p-6 flex flex-col justify-between text-left space-y-3 relative z-10 h-full overflow-hidden ${
+            className={`px-4 sm:px-6 lg:px-10 xl:px-12 py-4 sm:py-5 border-t transition-colors ${
               isClean
-                ? 'bg-gradient-to-b from-white via-[#fcf9f2] to-[#f6eedb] border-t lg:border-t-0 lg:border-l border-[#d4af37]/50'
-                : 'lg:bg-gradient-to-b lg:from-[#081942] lg:via-[#061333] lg:to-[#030b21] lg:border-l lg:border-amber-400/25'
+                ? 'bg-gradient-to-b from-white via-[#fcf9f2] to-[#f6eedb] border-[#d4af37]/50'
+                : 'bg-gradient-to-b from-[#071840] via-[#051231] to-[#030b21] border-amber-400/25'
             }`}
           >
-            {!isClean && (
-              <div className="hidden lg:block absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(37,99,235,0.14)_0%,transparent_70%)] pointer-events-none" />
-            )}
-
-            <div className="relative z-10 w-full">
-              {validStories.map((story, idx) => {
-                const isActive = idx === currentIndex;
-                return (
-                  <div
-                    key={`headline-${story.id}`}
-                    className={`transition-opacity duration-1000 ease-in-out ${
-                      isActive
-                        ? 'opacity-100 relative'
-                        : 'opacity-0 absolute inset-0 pointer-events-none'
-                    }`}
-                  >
-                    <a
-                      href={story.linkUrl}
-                      target={story.linkUrl.startsWith('http') ? '_blank' : undefined}
-                      rel="noopener noreferrer"
-                      className="block group/title focus:outline-none"
-                      title={`คลิกเพื่ออ่านรายละเอียด: ${story.title}`}
+            <div className="max-w-[1920px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-6">
+              {/* Story Headline */}
+              <div className="relative flex-1 min-w-0">
+                {validStories.map((story, idx) => {
+                  const isActive = idx === currentIndex;
+                  return (
+                    <div
+                      key={`headline-${story.id}`}
+                      className={`transition-opacity duration-700 ease-in-out ${
+                        isActive
+                          ? 'opacity-100 relative'
+                          : 'opacity-0 absolute inset-0 pointer-events-none'
+                      }`}
                     >
-                      <h2
-                        className={`text-base sm:text-lg lg:text-xl font-extrabold leading-snug transition-colors line-clamp-3 md:max-lg:line-clamp-3 lg:line-clamp-5 ${
-                          isClean
-                            ? 'text-slate-900 group-hover/title:text-[#8a5d00]'
-                            : 'text-white group-hover/title:text-amber-300'
+                      <a
+                        href={story.linkUrl}
+                        target={story.linkUrl.startsWith('http') ? '_blank' : undefined}
+                        rel="noopener noreferrer"
+                        className="block group/title focus:outline-none"
+                        title={`คลิกเพื่ออ่านรายละเอียด: ${story.title}`}
+                      >
+                        <h2
+                          className={`text-base sm:text-lg md:text-xl lg:text-2xl font-extrabold leading-snug transition-colors line-clamp-2 break-words ${
+                            isClean
+                              ? 'text-slate-900 group-hover/title:text-[#8a5d00]'
+                              : 'text-white group-hover/title:text-amber-300'
+                          }`}
+                        >
+                          {story.title}
+                        </h2>
+                      </a>
+                      <div
+                        className={`mt-1.5 flex flex-wrap items-center gap-3 text-xs font-medium ${
+                          isClean ? 'text-slate-600' : 'text-slate-300'
                         }`}
                       >
-                        {story.title}
-                      </h2>
-                    </a>
-                  </div>
-                );
-              })}
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className={`w-3.5 h-3.5 ${isClean ? 'text-[#8a5d00]' : 'text-amber-400'}`} />
+                          <span>{story.date}</span>
+                        </span>
+                        <span className={isClean ? 'text-[#8a5d00] font-semibold' : 'text-amber-300/90 font-semibold'}>
+                          {story.category}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Right Controls: Step Selectors */}
+              <div className="flex items-center justify-end gap-3 shrink-0">
+                <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 max-w-full">
+                  {validStories.map((s, idx) => {
+                    const isActive = idx === currentIndex;
+                    return (
+                      <button
+                        key={s.id}
+                        onClick={() => {
+                          playDigitalSound('click');
+                          setCurrentIndex(idx);
+                        }}
+                        className={`h-1.5 rounded-full transition-all shrink-0 cursor-pointer ${
+                          isActive
+                            ? isClean
+                              ? 'w-7 bg-gradient-to-r from-[#b8860b] to-[#d4af37] shadow-sm'
+                              : 'w-7 bg-gradient-to-r from-amber-400 to-yellow-400 shadow-[0_0_8px_rgba(245,158,11,0.7)]'
+                            : isClean
+                            ? 'w-2 bg-[#d8c79e] hover:bg-[#b8860b]'
+                            : 'w-2 bg-slate-600/80 hover:bg-amber-400/60'
+                        }`}
+                        aria-label={`ไปยังข่าวที่ ${idx + 1}`}
+                        title={s.title}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-
-            {/* Follow News Action Button in Content Box */}
-            <div
-              className={`relative z-10 pt-2.5 border-t flex items-center justify-between gap-2 ${
-                isClean ? 'border-[#d4af37]/40' : 'border-amber-400/25'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  playDigitalSound('select');
-                  setSubscribeStory(current);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border text-xs sm:text-sm font-bold transition-all active:scale-95 shadow-sm cursor-pointer ${
-                  isClean
-                    ? 'bg-gradient-to-r from-[#fff6d6] to-[#f4dc94] hover:brightness-98 border-[#b8860b]/70 text-[#7a5000]'
-                    : 'bg-gradient-to-r from-amber-500/20 to-yellow-500/15 hover:from-amber-500/30 hover:to-yellow-500/25 border-amber-400/50 text-amber-300 hover:text-white'
-                }`}
-                title="กรอกอีเมลเพื่อติดตามข่าวสารเรื่องนี้"
-              >
-                <Bell className={`w-3.5 h-3.5 animate-pulse ${isClean ? 'text-[#8a5d00]' : 'text-amber-400'}`} />
-                <span>ติดตามข่าวเรื่องนี้</span>
-              </button>
-
-              <span className={`text-xs font-mono hidden sm:inline font-semibold ${isClean ? 'text-[#8a5d00]' : 'text-slate-300'}`}>
-                {current.category}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Bar: Step Selectors */}
-        <div
-          className={`px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-center sm:justify-end border-t ${
-            isClean ? 'bg-[#fcf7ea] border-[#d4af37]/45' : 'bg-[#03091e]/95 border-amber-500/20'
-          }`}
-        >
-          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 max-w-full">
-            {validStories.map((s, idx) => {
-              const isActive = idx === currentIndex;
-              return (
-                <button
-                  key={s.id}
-                  onClick={() => {
-                    playDigitalSound('click');
-                    setCurrentIndex(idx);
-                  }}
-                  className={`h-1.5 rounded-full transition-all shrink-0 cursor-pointer ${
-                    isActive
-                      ? isClean
-                        ? 'w-7 bg-gradient-to-r from-[#b8860b] to-[#d4af37] shadow-sm'
-                        : 'w-7 bg-gradient-to-r from-amber-400 to-yellow-400 shadow-[0_0_8px_rgba(245,158,11,0.7)]'
-                      : isClean
-                      ? 'w-2 bg-[#d8c79e] hover:bg-[#b8860b]'
-                      : 'w-2 bg-slate-700/80 hover:bg-amber-400/60'
-                  }`}
-                  aria-label={`ไปยังข่าวที่ ${idx + 1}`}
-                  title={s.title}
-                />
-              );
-            })}
           </div>
         </div>
       </div>
@@ -383,14 +318,6 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
         isOpen={!!shareStory}
         onClose={() => setShareStory(null)}
         item={shareStory}
-      />
-
-      {/* Subscribe News Modal Dialog */}
-      <SubscribeNewsModal
-        isOpen={!!subscribeStory}
-        onClose={() => setSubscribeStory(null)}
-        story={subscribeStory}
-        onSubscribe={handleSubscribeSubmit}
       />
     </div>
   );

@@ -30,14 +30,11 @@ import {
   isPasscodeExemptAdminEmail,
   signOutAdmin,
   subscribeToAppData,
-  subscribeToAdminData,
   seedFirestoreIfEmpty,
   syncAllDataToFirestore,
   logVisitorAction,
   defaultMusicSettings,
   defaultChatbotSettings,
-  defaultNewsSubscribers,
-  defaultNewsBroadcasts,
   defaultMarqueeTicker,
   fetchLatestPublicAppDataWithStatus,
   fetchFullPublishedWorksArchive,
@@ -57,8 +54,6 @@ const ADMIN_VERIFIED_SESSION_KEY = 'sai_admin_verified_email';
 const initialData: AppData = {
   musicSettings: defaultMusicSettings,
   chatbotSettings: defaultChatbotSettings,
-  newsSubscribers: defaultNewsSubscribers,
-  newsBroadcasts: defaultNewsBroadcasts,
   marqueeTicker: defaultMarqueeTicker,
   groupWorks: defaultGroupWorks,
   heroStories: [
@@ -727,7 +722,6 @@ export default function App() {
 
   const [externalChatPrompt, setExternalChatPrompt] = useState<string | null>(null);
   const [loginToast, setLoginToast] = useState(false);
-  const [isMediaPlaying, setIsMediaPlaying] = useState(false);
   const [isExecutiveDashboardOpen, setIsExecutiveDashboardOpen] = useState(false);
   const [isBureauModalOpen, setIsBureauModalOpen] = useState(false);
   const [adminInitialTab, setAdminInitialTab] = useState<'summaries' | 'groupWorks'>('summaries');
@@ -962,9 +956,6 @@ export default function App() {
     for (const s of data.heroStories || []) {
       if (s.imageUrl) candidates.push(s.imageUrl);
     }
-    for (const c of data.viralClips || []) {
-      if (c.thumbnail) candidates.push(c.thumbnail);
-    }
     for (const w of data.publishedWorks || []) {
       if (w.imageUrl) candidates.push(w.imageUrl);
     }
@@ -995,7 +986,6 @@ export default function App() {
   }, [
     hasHydratedLiveData,
     data.heroStories,
-    data.viralClips,
     data.publishedWorks,
     data.incidentTimeline,
   ]);
@@ -1053,12 +1043,8 @@ export default function App() {
       });
     });
 
-    const unsubAdminData = subscribeToAdminData((partial) => {
-      setData((prev) => ({ ...prev, ...partial }));
-    });
     return () => {
       unsubPublicForAdmin();
-      unsubAdminData();
     };
   }, [isAdminLoggedIn, adminEmail]);
 
@@ -1296,33 +1282,31 @@ export default function App() {
                 }`}
               />
               <div
-                className={`w-full h-[260px] sm:h-[340px] lg:h-[440px] border-y ${
+                className={`w-full aspect-video border-y ${
                   isClean
                     ? 'bg-gradient-to-r from-[#fffdf8] via-[#f8efd9] to-[#fffdf8] border-[#d4af37]/45'
                     : 'bg-gradient-to-r from-[#061539] via-[#0a2159] to-[#061539] border-amber-400/30'
                 }`}
               />
-              <div className="w-full max-w-[1920px] px-3 sm:px-6 lg:px-8 mx-auto grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-                {[0, 1, 2, 3].map((slot) => (
-                  <div
-                    key={slot}
-                    className={`aspect-video rounded-2xl border ${
-                      isClean
-                        ? 'bg-[#fcf7ea]/85 border-[#d4af37]/35'
-                        : 'bg-[#081a44]/85 border-amber-400/20'
-                    }`}
-                  />
-                ))}
+              <div className="w-full max-w-[1920px] px-4 sm:px-6 lg:px-10 mx-auto space-y-2 py-2">
+                <div
+                  className={`h-6 w-2/3 sm:w-1/2 rounded-lg ${
+                    isClean ? 'bg-[#f1e5c8]' : 'bg-[#0a2159]'
+                  }`}
+                />
+                <div
+                  className={`h-4 w-1/3 rounded-md ${
+                    isClean ? 'bg-[#f5ebd4]' : 'bg-[#081a44]'
+                  }`}
+                />
               </div>
             </div>
           ) : (
             <>
-              {/* 1. Hero Carousel (Highlight ภาพข่าวหมุน) & 2. วิดีโอคลิปไวรัล (ติดๆ กัน) พร้อมแถบประกาศวิ่ง Marquee Ticker */}
+              {/* 1. Hero Carousel (Highlight ภาพข่าวหมุน 16:9 เต็มความกว้าง + ข้อความด้านล่าง) พร้อมแถบประกาศวิ่ง Marquee Ticker */}
               <HeroSection
                 stories={data.heroStories || []}
-                clips={data.viralClips || []}
                 marqueeTicker={data.marqueeTicker || defaultMarqueeTicker}
-                onPlayingChange={setIsMediaPlaying}
               />
 
               {/* 3. ศูนย์ข้อมูลสถานการณ์ฉุกเฉินและวิศวกรรมโครงสร้าง สตง. (ขึ้นมาต่อจากส่วนคลิปไวรัล) */}

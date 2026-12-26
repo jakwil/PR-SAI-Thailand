@@ -40,10 +40,7 @@ import {
   MessageSquare,
   HelpCircle,
   Bot,
-  Bell,
-  Send,
   AlertTriangle,
-  Mail,
   Filter,
   Search,
   CheckCircle2,
@@ -65,8 +62,6 @@ import {
   IncidentMilestone,
   HeroStory,
   ChatbotSettings,
-  NewsSubscriber,
-  NewsBroadcastLog,
   MarqueeTickerSettings,
   MarqueeMessageItem,
   BureauGroupId,
@@ -79,12 +74,7 @@ import {
 } from '../data/bureauStructure';
 import {
   defaultChatbotSettings,
-  defaultNewsSubscribers,
-  defaultNewsBroadcasts,
   defaultMarqueeTicker,
-  saveNewsSubscriber,
-  deleteNewsSubscriber,
-  saveNewsBroadcast,
   deleteItemFromFirestore,
   deleteMultipleItemsFromFirestore,
   saveSingleItemToFirestore,
@@ -93,9 +83,7 @@ import {
 } from '../firebase';
 import { getAnalyticsSummary, AnalyticsSummary } from '../utils/analytics';
 import { ShareModal } from './ShareModal';
-import { PublishBroadcastConfirmModal } from './PublishBroadcastConfirmModal';
 import { AdminChangeConfirmModal, PendingAdminAction } from './AdminChangeConfirmModal';
-import { SmtpConfigModal } from './SmtpConfigModal';
 import { AICoverStudioModal } from './AICoverStudioModal';
 import { BeaconRippleDot } from './BeaconRippleDot';
 import { MarqueeTicker } from './MarqueeTicker';
@@ -268,7 +256,6 @@ type AdminTabType =
   | 'ticker'
   | 'chatbot'
   | 'stories'
-  | 'subscribers'
   | 'kb'
   | 'works'
   | 'groupWorks'
@@ -320,48 +307,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }, [data.marqueeTicker]);
 
-  // News Subscribers Management & Pre-Publish Broadcast Confirmation
-  const [pendingPublishStory, setPendingPublishStory] = useState<HeroStory | null>(null);
   const [pendingAdminAction, setPendingAdminAction] = useState<PendingAdminAction | null>(null);
-  const [subscriberSearch, setSubscriberSearch] = useState('');
-  const [subscriberCategoryFilter, setSubscriberCategoryFilter] = useState('all');
-  const [newSubscriberEmail, setNewSubscriberEmail] = useState('');
-  const [newSubscriberStoryId, setNewSubscriberStoryId] = useState('');
-  const [broadcastSuccessNotice, setBroadcastSuccessNotice] = useState<string | null>(null);
-  const [manualAddSuccess, setManualAddSuccess] = useState<string | null>(null);
-
-  // Real SMTP Management & Delivery Receipt State
-  const [showSmtpModal, setShowSmtpModal] = useState(false);
-  const [smtpStatus, setSmtpStatus] = useState<any>(null);
-  const [deliveryReceipt, setDeliveryReceipt] = useState<{
-    isOpen: boolean;
-    isRealDelivery: boolean;
-    deliveredCount: number;
-    failedCount: number;
-    deliveredEmails: string[];
-    failedEmails: { email: string; error: string }[];
-    previewUrl?: string;
-    warning?: string;
-    storyTitle: string;
-  } | null>(null);
-
-  const fetchSmtpStatus = async () => {
-    try {
-      const res = await fetch('/api/email/smtp-status');
-      if (res.ok) {
-        const d = await res.json();
-        setSmtpStatus(d);
-      }
-    } catch (e) {
-      console.warn('Failed to fetch smtp status', e);
-    }
-  };
-
-  useEffect(() => {
-    if (isOpen) {
-      fetchSmtpStatus();
-    }
-  }, [isOpen]);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -940,10 +886,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const storiesList = data.heroStories || [];
-  const subscribersList = data.newsSubscribers || defaultNewsSubscribers;
-  const broadcastsList = data.newsBroadcasts || defaultNewsBroadcasts;
 
-  // Hero Story Handlers - Pre-Publish Confirmation Workflow
+  // Hero Story Handlers (with Confirmation Modal + Atomic Firestore Operations)
   const handleSaveStory = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStory || !editingStory.title) return;
@@ -977,143 +921,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       };
     }
 
-    // Close edit modal and open Pre-publish confirmation dialog with AI recommendation
+    const isEdit = Boolean(editingStory.id);
     playDigitalSound('select');
     setEditingStory(null);
-    setPendingPublishStory(storyObj);
-  };
-
-  const handleConfirmPublishAndBroadcast = async (
-    storyToSave: HeroStory,
-    broadcastPayload?: {
-      recipients: string[];
-      subject: string;
-      body: string;
-      aiGenerated: boolean;
-    }
-  ) => {
-    let updatedStories = [...storiesList];
-    const existingIdx = updatedStories.findIndex((s) => s.id === storyToSave.id);
-    if (existingIdx >= 0) {
-      updatedStories[existingIdx] = storyToSave;
-    } else {
-      updatedStories.push(storyToSave);
-    }
-
-    let updatedSubscribers = [...subscribersList];
-    let updatedBroadcasts = [...broadcastsList];
-
-    if (broadcastPayload && broadcastPayload.recipients.length > 0) {
-      const newBroadcastLog: NewsBroadcastLog = {
-        id: `bcast_${Date.now()}`,
-        storyId: storyToSave.id,
-        storyTitle: storyToSave.title,
-        subject: broadcastPayload.subject,
-        summary: broadcastPayload.body.slice(0, 160),
-        recipientCount: broadcastPayload.recipients.length,
-        recipients: broadcastPayload.recipients,
-        aiGenerated: broadcastPayload.aiGenerated,
-        sentAt: new Date().toISOString(),
-      };
-      updatedBroadcasts.unshift(newBroadcastLog);
-      await saveNewsBroadcast(newBroadcastLog).catch(() => null);
-
-      // Update subscriber notification counts
-      updatedSubscribers = updatedSubscribers.map((sub) => {
-        if (broadcastPayload.recipients.includes(sub.email)) {
-          const updatedSub: NewsSubscriber = {
-            ...sub,
-            notifyCount: (sub.notifyCount || 0) + 1,
-            lastNotifiedAt: new Date().toISOString(),
-          };
-          saveNewsSubscriber(updatedSub).catch(() => null);
-          return updatedSub;
+    setPendingAdminAction({
+      mode: isEdit ? 'update' : 'publish',
+      sectionName: 'ภาพข่าว Hero Carousel',
+      actionTitle: isEdit ? 'ยืนยันบันทึกการแก้ไขภาพข่าว Hero' : 'ยืนยันเผยแพร่ภาพข่าว Hero ใหม่',
+      itemTitle: storyObj.title,
+      imageUrl: storyObj.imageUrl,
+      summaryFields: [
+        { label: 'หมวดหมู่', value: storyObj.category || '-' },
+        { label: 'วันที่', value: storyObj.date || '-' },
+      ],
+      confirmLabel: isEdit ? 'บันทึกการแก้ไข' : 'เผยแพร่ข่าว',
+      onConfirm: async () => {
+        const updatedStories = [...storiesList];
+        const existingIdx = updatedStories.findIndex((s) => s.id === storyObj.id);
+        if (existingIdx >= 0) {
+          updatedStories[existingIdx] = storyObj;
+        } else {
+          updatedStories.push(storyObj);
         }
-        return sub;
-      });
-
-      // Call express broadcast endpoint with full story details for real email rendering
-      let broadcastResultData: any = null;
-      try {
-        const bRes = await fetch('/api/broadcast', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...newBroadcastLog,
-            story: storyToSave,
-          }),
-        });
-        if (bRes.ok) {
-          broadcastResultData = await bRes.json();
-        }
-      } catch (err) {
-        console.error('Broadcast dispatch error:', err);
-      }
-
-      if (broadcastResultData) {
-        const isReal = Boolean(broadcastResultData.isRealDelivery);
-        const delivered = broadcastResultData.deliveredCount ?? broadcastPayload.recipients.length;
-        const failed = broadcastResultData.failedCount ?? 0;
-
-        setDeliveryReceipt({
-          isOpen: true,
-          isRealDelivery: isReal,
-          deliveredCount: delivered,
-          failedCount: failed,
-          deliveredEmails: broadcastResultData.broadcast?.deliveredEmails || broadcastPayload.recipients,
-          failedEmails: broadcastResultData.broadcast?.failedEmails || [],
-          previewUrl: broadcastResultData.previewUrl,
-          warning: broadcastResultData.warning,
-          storyTitle: storyToSave.title,
-        });
-
-        if (isReal && delivered > 0) {
-          setBroadcastSuccessNotice(
-            `ส่งอีเมลจริงสำเร็จไปยัง ${delivered} ผู้ติดตาม (ผ่าน SMTP) เรียบร้อยแล้ว!`
-          );
-        } else if (!isReal) {
-          setBroadcastSuccessNotice(
-            `บันทึกข่าวแล้ว (การส่งอยู่ในโหมดจำลอง Ethereal เนื่องจากยังไม่ได้ตั้งค่า SMTP จริง)`
-          );
-        }
-      } else {
-        setBroadcastSuccessNotice(
-          `บันทึกข่าวและส่งอีเมลแจ้งเตือนไปยัง ${broadcastPayload.recipients.length} อีเมลเรียบร้อยแล้ว!`
+        await saveSingleItemToFirestore('heroStories', storyObj);
+        await triggerSave(
+          { ...data, heroStories: updatedStories },
+          { skipFirestoreSync: true, rethrow: true }
         );
-      }
-      setTimeout(() => setBroadcastSuccessNotice(null), 8000);
-    }
-
-    await saveSingleItemToFirestore('heroStories', storyToSave);
-    await triggerSave(
-      {
-        ...data,
-        heroStories: updatedStories,
-        newsSubscribers: updatedSubscribers,
-        newsBroadcasts: updatedBroadcasts,
       },
-      { skipFirestoreSync: true, rethrow: true }
-    );
-    setEditingStory(null);
-    setPendingPublishStory(null);
-  };
-
-  const handleConfirmPublishOnly = async (storyToSave: HeroStory) => {
-    let updatedStories = [...storiesList];
-    const existingIdx = updatedStories.findIndex((s) => s.id === storyToSave.id);
-    if (existingIdx >= 0) {
-      updatedStories[existingIdx] = storyToSave;
-    } else {
-      updatedStories.push(storyToSave);
-    }
-
-    await saveSingleItemToFirestore('heroStories', storyToSave);
-    await triggerSave(
-      { ...data, heroStories: updatedStories },
-      { skipFirestoreSync: true, rethrow: true }
-    );
-    setEditingStory(null);
-    setPendingPublishStory(null);
+    });
   };
 
   const handleDeleteStory = (id: string) => {
@@ -1162,98 +998,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         await triggerSave({ ...data, heroStories: reordered }, { skipFirestoreSync: true, rethrow: true });
       },
     });
-  };
-
-  // Subscriber Management Handlers (with Confirmation Modal)
-  const handleDeleteSubscriber = (id: string) => {
-    const target = subscribersList.find((s) => s.id === id);
-    playDigitalSound('blip');
-    setPendingAdminAction({
-      mode: 'delete',
-      sectionName: 'รายชื่อผู้ติดตามข่าว',
-      actionTitle: 'ยืนยันลบอีเมลผู้ติดตามข่าว',
-      itemTitle: target?.email || id,
-      summaryFields: [
-        { label: 'ติดตามจากข่าว', value: target?.storyTitle || '-' },
-        { label: 'หมวดหมู่', value: target?.category || '-' },
-      ],
-      onConfirm: async () => {
-        await deleteNewsSubscriber(id);
-        fetch(`/api/subscribers/${id}`, { method: 'DELETE' }).catch(() => null);
-        const updated = subscribersList.filter((s) => s.id !== id);
-        await triggerSave({ ...data, newsSubscribers: updated }, { skipFirestoreSync: true, rethrow: true });
-      },
-    });
-  };
-
-  const handleAddSubscriberManual = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newSubscriberEmail.trim()) return;
-
-    const linkedStory = storiesList.find((s) => s.id === newSubscriberStoryId) || storiesList[0];
-    const newSub: NewsSubscriber = {
-      id: `sub_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-      email: newSubscriberEmail.trim().toLowerCase(),
-      storyId: linkedStory?.id || 'story-photo-1',
-      storyTitle: linkedStory?.title || 'ข่าวเด่น สตง.',
-      category: linkedStory?.category || 'ข่าวเด่น สตง.',
-      subscribedAt: new Date().toISOString(),
-      active: true,
-      tags: [linkedStory?.category || 'ข่าวเด่น'],
-      notifyCount: 0,
-      updatedAt: new Date().toISOString(),
-    };
-
-    playDigitalSound('select');
-    setPendingAdminAction({
-      mode: 'publish',
-      sectionName: 'รายชื่อผู้ติดตามข่าว',
-      actionTitle: 'ยืนยันเพิ่มอีเมลผู้ติดตามข่าวเข้าสู่ระบบ',
-      itemTitle: newSub.email,
-      summaryFields: [
-        { label: 'เชื่อมโยงข่าว', value: newSub.storyTitle },
-        { label: 'หมวดหมู่', value: newSub.category || '-' },
-      ],
-      confirmLabel: 'ยืนยันเพิ่มผู้ติดตาม',
-      onConfirm: async () => {
-        await saveNewsSubscriber(newSub);
-        fetch('/api/subscribers', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newSub),
-        }).catch(() => null);
-
-        const updated = [newSub, ...subscribersList.filter((s) => s.email !== newSub.email || s.storyId !== newSub.storyId)];
-        await triggerSave({ ...data, newsSubscribers: updated }, { skipFirestoreSync: true, rethrow: true });
-
-        setNewSubscriberEmail('');
-        setManualAddSuccess(`เพิ่มอีเมล ${newSub.email} เรียบร้อยแล้ว`);
-        setTimeout(() => setManualAddSuccess(null), 3500);
-      },
-    });
-  };
-
-  const handleExportSubscribersCSV = () => {
-    playDigitalSound('click');
-    const headers = ['ลำดับ', 'อีเมล', 'ติดตามจากข่าว (Story Title)', 'หมวดหมู่ (Category)', 'วันที่ติดตาม (Subscribed Date)', 'จำนวนแจ้งเตือนที่ได้รับ (Notified Count)'];
-    const rows = subscribersList.map((s, idx) => [
-      idx + 1,
-      `"${s.email}"`,
-      `"${(s.storyTitle || '').replace(/"/g, '""')}"`,
-      `"${(s.category || '').replace(/"/g, '""')}"`,
-      `"${s.subscribedAt || ''}"`,
-      s.notifyCount || 0,
-    ]);
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `sai_news_subscribers_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   // KB Handlers (with Confirmation Modal + Atomic Firestore Operations)
@@ -1996,20 +1740,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <span>Highlight ({storiesList.length}/10)</span>
           </button>
           <button
-            onClick={() => {
-              playDigitalSound('select');
-              setActiveTab('subscribers');
-            }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
-              activeTab === 'subscribers'
-                ? 'bg-gradient-to-r from-amber-500/30 to-yellow-600/30 text-amber-200 border border-amber-400 font-bold shadow-[0_0_12px_rgba(245,158,11,0.4)]'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-            }`}
-          >
-            <Bell className="w-3.5 h-3.5 text-amber-400" />
-            <span>ผู้ติดตามข่าว Hero ({subscribersList.length})</span>
-          </button>
-          <button
             onClick={() => setActiveTab('kb')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors shrink-0 ${
               activeTab === 'kb'
@@ -2718,20 +2448,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {chatbotSettings.enabled ? 'เปิดใช้งาน' : 'ปิด'}
                     </span>
                   </button>
-
-                  <button
-                    onClick={() => {
-                      playDigitalSound('select');
-                      setActiveTab('subscribers');
-                    }}
-                    className="p-3 rounded-xl bg-[#030c26] hover:bg-amber-500/20 border border-amber-500/30 text-left transition-all hover:scale-[1.02]"
-                  >
-                    <Bell className="w-4 h-4 text-amber-400 mb-1" />
-                    <span className="text-xs font-bold text-white block">ผู้ติดตามข่าว</span>
-                    <span className="text-[10px] text-amber-300 font-mono">
-                      {subscribersList.length} อีเมล
-                    </span>
-                  </button>
                 </div>
               </div>
             </div>
@@ -3153,404 +2869,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
           )}
-
-          {/* TAB: NEWS SUBSCRIBERS MANAGEMENT (ระบบจัดการผู้ติดตามข่าว Hero) */}
-          {activeTab === 'subscribers' && (
-            <div className="space-y-4">
-              {/* Header Card */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#061539] border border-amber-500/30 shadow-md">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-amber-400" />
-                    <span>ระบบจัดการผู้ติดตามข่าว (Hero News Subscribers)</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
-                      {subscribersList.length} อีเมลในระบบ
-                    </span>
-                  </h3>
-                  <p className="text-xs text-slate-300">
-                    ดูตารางรายชื่อผู้ติดตาม การเชื่อมโยงว่าติดตามจากข่าวเรื่องใด และจัดการส่งอัปเดตข่าวสารด้วย AI
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playDigitalSound('select');
-                      const targetStory = storiesList[0] || {
-                        id: 'story-broadcast',
-                        title: 'ข่าวประชาสัมพันธ์ สตง. ล่าสุด',
-                        subtitle: 'สำนักประชาสัมพันธ์และสื่อสารองค์กร สำนักงานการตรวจเงินแผ่นดิน',
-                        category: 'ข่าวประชาสัมพันธ์',
-                        date: new Date().toLocaleDateString('th-TH'),
-                        imageUrl: '/src/assets/images/sai_digital_network_1791693065277.jpg',
-                        linkUrl: 'https://pr-request-system.vercel.app',
-                      };
-                      setPendingPublishStory(targetStory as HeroStory);
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-md shadow-amber-500/20 active:scale-95"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>📢 ส่งอีเมลแจ้งเตือนผู้ติดตามทันที</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playDigitalSound('select');
-                      setShowSmtpModal(true);
-                    }}
-                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                      smtpStatus?.isConfigured
-                        ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/50 text-emerald-300'
-                        : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/50 text-amber-300 animate-pulse'
-                    }`}
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>⚙️ ตั้งค่าส่งอีเมลจริง (SMTP)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleExportSubscribersCSV}
-                    className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-slate-700 text-xs text-slate-200 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 text-amber-400" />
-                    <span>ส่งออก CSV</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Toast Notices */}
-              {broadcastSuccessNotice && (
-                <div className="p-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-2 animate-fadeIn">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{broadcastSuccessNotice}</span>
-                </div>
-              )}
-              {manualAddSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-2 animate-fadeIn">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{manualAddSuccess}</span>
-                </div>
-              )}
-
-              {/* Real Email Dispatch Engine Status Bar */}
-              <div className={`p-3.5 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs ${
-                smtpStatus?.isConfigured
-                  ? 'bg-[#021827] border-emerald-500/40 text-emerald-200'
-                  : 'bg-[#1a0f02] border-amber-500/40 text-amber-200'
-              }`}>
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-3 h-3 rounded-full shrink-0 ${
-                    smtpStatus?.isConfigured ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]' : 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.8)]'
-                  }`} />
-                  <div>
-                    <div className="font-semibold text-white flex items-center gap-2">
-                      <span>สถานะระบบส่งอีเมลจริง (Real Email Delivery):</span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono ${
-                        smtpStatus?.isConfigured ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
-                      }`}>
-                        {smtpStatus?.isConfigured ? `🟢 พร้อมส่งจริง (${smtpStatus.user})` : '🟡 โหมดจำลอง (ยังไม่ได้ใส่ SMTP)'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
-                      {smtpStatus?.isConfigured
-                        ? 'ระบบจะส่งอีเมลแจ้งเตือนข่าว Hero เข้ากล่องข้อความจริงของผู้รับทันทีที่แอดมินกดเผยแพร่ข่าว'
-                        : 'ผู้ติดตามจะไม่ได้รับอีเมลจริงจนกว่าจะกรอกบัญชีผู้ส่ง (เช่น Gmail + App Password 16 หลัก) กรุณากดปุ่มเพื่อเชื่อมต่อ'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playDigitalSound('click');
-                      setShowSmtpModal(true);
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-all cursor-pointer shadow-sm flex items-center gap-1.5"
-                  >
-                    <span>{smtpStatus?.isConfigured ? 'แก้ไขการตั้งค่า SMTP' : 'เชื่อมต่อบัญชีส่งเมลจริง'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 4 Metric Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-xl bg-[#061539] border border-cyan-500/20">
-                  <span className="text-[11px] text-slate-400 block">ผู้ติดตามทั้งหมด</span>
-                  <div className="text-xl sm:text-2xl font-bold text-white font-mono mt-1">
-                    {subscribersList.length}
-                  </div>
-                  <span className="text-[10px] text-emerald-400 flex items-center gap-1 mt-1 font-sans">
-                    <CheckCircle2 className="w-3 h-3" /> กำลังเปิดรับติดตาม
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-[#061539] border border-cyan-500/20">
-                  <span className="text-[11px] text-slate-400 block">ข่าวที่มีผู้ติดตามสูงสุด</span>
-                  <div className="text-xs font-bold text-amber-300 truncate mt-1">
-                    {storiesList[0]?.title || 'ข่าวเด่น สตง.'}
-                  </div>
-                  <span className="text-[10px] text-slate-400 block mt-1">
-                    หมวด: {storiesList[0]?.category || 'ข่าวเด่น'}
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-[#061539] border border-cyan-500/20">
-                  <span className="text-[11px] text-slate-400 block">การกระจายข่าวสารที่ส่งแล้ว</span>
-                  <div className="text-xl sm:text-2xl font-bold text-cyan-300 font-mono mt-1">
-                    {broadcastsList.length}
-                  </div>
-                  <span className="text-[10px] text-slate-400 block mt-1">
-                    ครั้งที่ส่งแจ้งเตือน
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-[#061539] border border-cyan-500/20">
-                  <span className="text-[11px] text-slate-400 block">ระบบเชื่อมโยง & AI</span>
-                  <div className="text-xs font-bold text-emerald-300 mt-1 flex items-center gap-1">
-                    <Bot className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Gemini 3.8 Flash</span>
-                  </div>
-                  <span className="text-[10px] text-slate-400 block mt-1">
-                    วิเคราะห์ความสนใจอัตโนมัติ
-                  </span>
-                </div>
-              </div>
-
-              {/* Add Subscriber Manual Form */}
-              <div className="p-4 rounded-xl bg-[#040e2b] border border-slate-700/60">
-                <form onSubmit={handleAddSubscriberManual} className="flex flex-col sm:flex-row items-end gap-3 text-xs">
-                  <div className="flex-1 w-full">
-                    <label className="block text-[11px] text-amber-200 mb-1 font-semibold">
-                      เพิ่มอีเมลผู้ติดตามด้วยตนเอง (Admin Manual Add)
-                    </label>
-                    <input
-                      type="email"
-                      value={newSubscriberEmail}
-                      onChange={(e) => setNewSubscriberEmail(e.target.value)}
-                      placeholder="ระบุอีเมลผู้ติดตาม เช่น pr.contact@org.th"
-                      className="w-full px-3 py-2 bg-[#02071a] border border-amber-500/40 rounded-lg text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400"
-                    />
-                  </div>
-
-                  <div className="w-full sm:w-64">
-                    <label className="block text-[11px] text-slate-300 mb-1">
-                      เชื่อมโยงกับข่าว Hero ที่ติดตาม
-                    </label>
-                    <select
-                      value={newSubscriberStoryId}
-                      onChange={(e) => setNewSubscriberStoryId(e.target.value)}
-                      className="w-full px-3 py-2 bg-[#02071a] border border-slate-700 rounded-lg text-xs text-white outline-none"
-                    >
-                      {storiesList.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.title.slice(0, 35)}...
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full sm:w-auto px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition-all whitespace-nowrap cursor-pointer shrink-0"
-                  >
-                    + เพิ่มผู้ติดตาม
-                  </button>
-                </form>
-              </div>
-
-              {/* Filter & Search Bar */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-xl bg-[#040e2b] border border-slate-800 text-xs">
-                <div className="relative w-full sm:w-72">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={subscriberSearch}
-                    onChange={(e) => setSubscriberSearch(e.target.value)}
-                    placeholder="ค้นหาอีเมล หรือชื่อข่าวที่ติดตาม..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#02071a] border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                  <span className="text-[11px] text-slate-400">กรองตามหมวด:</span>
-                  <select
-                    value={subscriberCategoryFilter}
-                    onChange={(e) => setSubscriberCategoryFilter(e.target.value)}
-                    className="px-2.5 py-1 rounded-lg bg-[#02071a] border border-slate-700 text-xs text-slate-200 outline-none"
-                  >
-                    <option value="all">ทั้งหมด</option>
-                    {Array.from(new Set(subscribersList.map((s) => s.category).filter(Boolean))).map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Subscribers Table */}
-              <div className="rounded-xl border border-amber-500/30 overflow-hidden bg-[#030d28]">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#02081a] border-b border-amber-500/20 text-amber-300 font-semibold uppercase tracking-wider text-[10px]">
-                      <tr>
-                        <th className="p-3 w-12 text-center">ลำดับ</th>
-                        <th className="p-3">ชื่ออีเมลผู้ติดตาม</th>
-                        <th className="p-3">การเชื่อมโยง: ติดตามจากข่าวไหน</th>
-                        <th className="p-3">วันที่กดติดตาม</th>
-                        <th className="p-3 text-center">แจ้งเตือนแล้ว</th>
-                        <th className="p-3 text-center">สถานะ</th>
-                        <th className="p-3 text-right">จัดการ</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800 text-slate-200">
-                      {subscribersList
-                        .filter((s) => {
-                          const matchSearch =
-                            !subscriberSearch ||
-                            s.email.toLowerCase().includes(subscriberSearch.toLowerCase()) ||
-                            (s.storyTitle || '').toLowerCase().includes(subscriberSearch.toLowerCase());
-                          const matchCat =
-                            subscriberCategoryFilter === 'all' || s.category === subscriberCategoryFilter;
-                          return matchSearch && matchCat;
-                        })
-                        .map((sub, idx) => (
-                          <tr key={sub.id} className="hover:bg-white/5 transition-colors">
-                            <td className="p-3 text-center font-mono text-slate-400">{idx + 1}</td>
-                            <td className="p-3">
-                              <span className="font-mono font-semibold text-white block">
-                                {sub.email}
-                              </span>
-                              {sub.tags && sub.tags.length > 0 && (
-                                <div className="flex gap-1 mt-0.5">
-                                  {sub.tags.map((t) => (
-                                    <span key={t} className="text-[9px] px-1 py-0.2 rounded bg-cyan-500/15 text-cyan-300">
-                                      {t}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </td>
-                            <td className="p-3 max-w-[280px]">
-                              <span className="font-medium text-amber-200 line-clamp-2 block leading-snug">
-                                {sub.storyTitle}
-                              </span>
-                              {sub.category && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-block mt-0.5">
-                                  {sub.category}
-                                </span>
-                              )}
-                            </td>
-                            <td className="p-3 font-mono text-slate-400 text-[11px] whitespace-nowrap">
-                              {sub.subscribedAt ? new Date(sub.subscribedAt).toLocaleDateString('th-TH') : '-'}
-                            </td>
-                            <td className="p-3 text-center font-mono">
-                              <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[11px]">
-                                {sub.notifyCount || 0} ครั้ง
-                              </span>
-                            </td>
-                            <td className="p-3 text-center">
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">
-                                กำลังติดตาม
-                              </span>
-                            </td>
-                            <td className="p-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteSubscriber(sub.id)}
-                                className="p-1.5 rounded-lg text-rose-400 hover:text-white hover:bg-rose-500/20 transition-colors cursor-pointer"
-                                title="ลบผู้ติดตามนี้"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Broadcasts History Table */}
-              <div className="p-4 rounded-xl bg-[#040e2b] border border-slate-700/60 space-y-3">
-                <h4 className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                  <Send className="w-3.5 h-3.5 text-amber-400" />
-                  <span>ประวัติการส่งกระจายข่าวสาร (Broadcast History)</span>
-                </h4>
-
-                <div className="rounded-lg border border-slate-800 overflow-hidden bg-[#02071a]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#030a1e] text-[10px] text-slate-400 border-b border-slate-800 uppercase">
-                      <tr>
-                        <th className="p-2.5">หัวข้อการแจ้งเตือน (Subject)</th>
-                        <th className="p-2.5">ข่าว Hero ต้นเรื่อง</th>
-                        <th className="p-2.5 text-center">ช่องทางส่ง</th>
-                        <th className="p-2.5 text-center">จำนวนผู้รับ</th>
-                        <th className="p-2.5 text-center">AI ร่าง</th>
-                        <th className="p-2.5 text-right">เวลาที่ส่ง</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                      {broadcastsList.map((b) => (
-                        <tr key={b.id} className="hover:bg-white/5">
-                          <td className="p-2.5 font-medium text-white max-w-[240px] truncate">
-                            {b.subject}
-                          </td>
-                          <td className="p-2.5 text-amber-300/90 max-w-[200px] truncate text-[11px]">
-                            {b.storyTitle}
-                          </td>
-                          <td className="p-2.5 text-center">
-                            {b.deliveryStatus === 'success' || (b as any).isRealDelivery ? (
-                              <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-mono border border-emerald-500/30">
-                                🟢 Real SMTP
-                              </span>
-                            ) : (
-                              <div className="flex flex-col items-center gap-0.5">
-                                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-mono border border-amber-500/30">
-                                  🟡 โหมดจำลอง
-                                </span>
-                                {b.previewUrl && (
-                                  <a
-                                    href={b.previewUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-[9px] text-amber-400 hover:underline inline-flex items-center gap-0.5"
-                                  >
-                                    <span>ดูตัวอย่าง</span>
-                                    <ExternalLink className="w-2.5 h-2.5" />
-                                  </a>
-                                )}
-                              </div>
-                            )}
-                          </td>
-                          <td className="p-2.5 text-center font-mono text-cyan-300">
-                            {b.recipientCount} อีเมล
-                          </td>
-                          <td className="p-2.5 text-center">
-                            {b.aiGenerated ? (
-                              <span className="px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 text-[9px] font-mono border border-cyan-500/30">
-                                AI Assisted
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400">Manual</span>
-                            )}
-                          </td>
-                          <td className="p-2.5 text-right font-mono text-[10px] text-slate-400">
-                            {b.sentAt ? new Date(b.sentAt).toLocaleString('th-TH') : '-'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* TAB 1: KNOWLEDGE BASE */}
           {activeTab === 'kb' && (
             <div className="space-y-4">
@@ -6067,144 +5385,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClose={() => setTestShareItem(null)}
           item={testShareItem}
         />
-
-        {/* Pre-Publish News Confirmation & AI Broadcast Modal */}
-        {pendingPublishStory && (
-          <PublishBroadcastConfirmModal
-            isOpen={!!pendingPublishStory}
-            onClose={() => setPendingPublishStory(null)}
-            story={pendingPublishStory}
-            subscribers={subscribersList}
-            onConfirmPublishAndBroadcast={handleConfirmPublishAndBroadcast}
-            onConfirmPublishOnly={handleConfirmPublishOnly}
-          />
-        )}
-
-        {/* SMTP Configuration Modal */}
-        <SmtpConfigModal
-          isOpen={showSmtpModal}
-          onClose={() => setShowSmtpModal(false)}
-          onConfigSaved={fetchSmtpStatus}
-        />
-
-        {/* Real Delivery Receipt / Report Modal */}
-        {deliveryReceipt && deliveryReceipt.isOpen && (
-          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-            <div className="relative w-full max-w-lg rounded-2xl bg-gradient-to-b from-[#081b47] via-[#051438] to-[#020b22] border border-amber-400/50 shadow-2xl p-5 text-slate-100 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-amber-500/30">
-                <div className="flex items-center gap-2.5">
-                  {deliveryReceipt.isRealDelivery ? (
-                    <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
-                      <CheckCircle2 className="w-5 h-5" />
-                    </div>
-                  ) : (
-                    <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-400/40">
-                      <AlertTriangle className="w-5 h-5" />
-                    </div>
-                  )}
-                  <div>
-                    <h3 className="text-sm font-bold text-white">
-                      {deliveryReceipt.isRealDelivery ? 'ส่งอีเมลจริงสำเร็จ (Real Email Sent)' : 'รายงานการกระจายข่าวสาร (โหมดจำลอง)'}
-                    </h3>
-                    <span className="text-[11px] text-slate-400">
-                      เรื่อง: {deliveryReceipt.storyTitle}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setDeliveryReceipt(null)}
-                  className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                {deliveryReceipt.isRealDelivery ? (
-                  <div className="p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 space-y-1">
-                    <div className="font-bold text-emerald-300 flex items-center gap-1.5">
-                      <Check className="w-4 h-4 text-emerald-400" />
-                      <span>ส่งผ่านเซิร์ฟเวอร์ SMTP ไปยัง {deliveryReceipt.deliveredCount} ผู้ติดตามเรียบร้อยแล้ว</span>
-                    </div>
-                    <p className="text-[11px] text-slate-300">
-                      ข้อความถูกส่งตรงไปยังกล่องจดหมายจริง (Inbox) ของผู้รับทุกคน โดยผู้รับสามารถเปิดอ่านและคลิกลิงก์เข้าสู่เว็บไซต์ สตง. ได้ทันที
-                    </p>
-                  </div>
-                ) : (
-                  <div className="p-3.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 space-y-2">
-                    <div className="font-bold text-amber-300 flex items-center gap-1.5">
-                      <AlertTriangle className="w-4 h-4 text-amber-400" />
-                      <span>ส่งในโหมดจำลอง (ยังไม่ส่งเข้ากล่องจดหมายจริง)</span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 leading-relaxed">
-                      สาเหตุ: ระบบยังไม่พบบัญชีผู้ส่ง SMTP (เช่น Gmail + App Password 16 หลัก) จึงจำลองการส่งผ่าน Ethereal Mail
-                    </p>
-                    <div className="pt-1 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeliveryReceipt(null);
-                          setShowSmtpModal(true);
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer shadow-sm"
-                      >
-                        ⚙️ ตั้งค่า SMTP ส่งเมลจริงทันที
-                      </button>
-                      {deliveryReceipt.previewUrl && (
-                        <a
-                          href={deliveryReceipt.previewUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs inline-flex items-center gap-1"
-                        >
-                          <span>ดูหน้าตาอีเมลจำลอง</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Recipients List */}
-                <div>
-                  <span className="text-[11px] font-semibold text-slate-300 block mb-1">
-                    รายชื่ออีเมลผู้รับ ({deliveryReceipt.deliveredEmails.length} บัญชี):
-                  </span>
-                  <div className="max-h-36 overflow-y-auto p-2 rounded-lg bg-[#02071a] border border-slate-700/80 space-y-1">
-                    {deliveryReceipt.deliveredEmails.map((em, idx) => (
-                      <div key={idx} className="flex items-center justify-between text-[11px] text-slate-300 px-1 py-0.5">
-                        <span className="font-mono">{em}</span>
-                        <span className="text-[10px] text-emerald-400">ส่งแล้ว</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {deliveryReceipt.failedEmails && deliveryReceipt.failedEmails.length > 0 && (
-                  <div className="p-2.5 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-200">
-                    <span className="font-semibold block mb-1">อีเมลที่ส่งไม่สำเร็จ ({deliveryReceipt.failedEmails.length}):</span>
-                    {deliveryReceipt.failedEmails.map((f, idx) => (
-                      <div key={idx} className="text-[10px] text-rose-300">
-                        {f.email}: {f.error}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-2 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setDeliveryReceipt(null)}
-                  className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-                >
-                  ปิดหน้าต่าง
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Modal: Edit Bureau Group Work */}
         {editingGroupWork && (
           <div className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 z-[70] overflow-y-auto animate-fadeIn">

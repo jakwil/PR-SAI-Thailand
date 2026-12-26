@@ -1326,7 +1326,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     const [
       storiesRes,
       kbRes,
-      clipsRes,
       timelineRes,
       groupWorksRes,
       musicRes,
@@ -1336,7 +1335,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     ] = await Promise.allSettled([
       fetchCollectionViaRest<HeroStory>('heroStories', signal),
       fetchCollectionViaRest<KnowledgeItem>('knowledgeBase', signal),
-      fetchCollectionViaRest<ViralClip>('viralClips', signal),
       fetchCollectionViaRest<IncidentMilestone>('incidentTimeline', signal),
       fetchCollectionViaRest<GroupWorkItem>('groupWorks', signal),
       fetchDocViaRest<MusicSettings>('settings/music', signal),
@@ -1348,7 +1346,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     const settledList = [
       storiesRes,
       kbRes,
-      clipsRes,
       timelineRes,
       groupWorksRes,
       musicRes,
@@ -1363,7 +1360,7 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     const anyCollectionFulfilled =
       storiesRes.status === 'fulfilled' ||
       coverWorksRes.status === 'fulfilled' ||
-      clipsRes.status === 'fulfilled';
+      timelineRes.status === 'fulfilled';
 
     if (anyCollectionFulfilled) {
       const hasSeeded = Boolean(versionDoc?.exists);
@@ -1393,9 +1390,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
             !w.quotaExceeded && remoteWorksCount !== null && w.items.length >= remoteWorksCount;
           options?.onWorksProgress?.(w.items, true);
         }
-      }
-      if (clipsRes.status === 'fulfilled') {
-        if (clipsRes.value.items.length > 0 || hasSeeded) partial.viralClips = clipsRes.value.items;
       }
       if (timelineRes.status === 'fulfilled') {
         if (timelineRes.value.items.length > 0 || hasSeeded) {
@@ -1459,7 +1453,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     storiesRes,
     kbRes,
     worksRes,
-    clipsRes,
     timelineRes,
     groupWorksRes,
     musicRes,
@@ -1470,7 +1463,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     getDocs(collection(db, 'heroStories')),
     getDocs(collection(db, 'knowledgeBase')),
     getDocs(collection(db, 'publishedWorks')),
-    getDocs(collection(db, 'viralClips')),
     getDocs(collection(db, 'incidentTimeline')),
     getDocs(collection(db, 'groupWorks')),
     getDoc(doc(db, 'settings', 'music')),
@@ -1483,7 +1475,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     storiesRes,
     kbRes,
     worksRes,
-    clipsRes,
     timelineRes,
     groupWorksRes,
     musicRes,
@@ -1534,17 +1525,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
       partial.publishedWorks = works;
     } else if (hasSeeded) {
       partial.publishedWorks = [];
-    }
-  }
-
-  if (clipsRes.status === 'fulfilled') {
-    const snap = clipsRes.value;
-    if (!snap.empty) {
-      const clips: ViralClip[] = [];
-      snap.forEach((d) => clips.push({ ...(d.data() as ViralClip), id: d.id }));
-      partial.viralClips = clips;
-    } else if (hasSeeded) {
-      partial.viralClips = [];
     }
   }
 
