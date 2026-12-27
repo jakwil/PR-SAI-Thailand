@@ -27,21 +27,6 @@ export interface BureauGroupInfo {
   showWorks?: boolean;
 }
 
-export interface GroupWorkItem {
-  id: string;
-  groupId: BureauGroupId;
-  missionIndexes?: number[];
-  title: string;
-  description: string;
-  imageUrl: string;
-  galleryImages?: string[];
-  workDate: string;
-  linkUrl?: string;
-  badge?: string;
-  mediaType?: 'photo' | 'infographic' | 'video' | 'report';
-  updatedAt?: string;
-}
-
 export interface PublishedWork {
   id: string;
   title: string;
@@ -201,7 +186,6 @@ export interface AppData {
   publishedWorks: PublishedWork[];
   viralClips: ViralClip[];
   incidentTimeline: IncidentMilestone[];
-  groupWorks?: GroupWorkItem[];
   musicSettings?: MusicSettings;
   chatbotSettings?: ChatbotSettings;
   newsSubscribers?: NewsSubscriber[];

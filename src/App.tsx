@@ -22,7 +22,6 @@ const AdminAuthModal = lazy(() =>
 const BureauStructureModal = lazy(() =>
   import('./components/BureauStructureModal').then((m) => ({ default: m.BureauStructureModal }))
 );
-import { defaultGroupWorks } from './data/bureauStructure';
 import {
   auth,
   onAuthStateChanged,
@@ -43,7 +42,7 @@ import {
   saveCachedAppDataSnapshot,
   type PublishedWorksCounts,
 } from './firebase';
-import { AppData, GroupWorkItem } from './types';
+import { AppData } from './types';
 import { ShieldCheck, Network, ChevronRight, AlertTriangle } from 'lucide-react';
 import { recordVisitorVisit } from './utils/analytics';
 
@@ -54,7 +53,6 @@ const initialData: AppData = {
   musicSettings: defaultMusicSettings,
   chatbotSettings: defaultChatbotSettings,
   marqueeTicker: defaultMarqueeTicker,
-  groupWorks: defaultGroupWorks,
   heroStories: [
     {
       id: 'story-photo-1',
@@ -722,7 +720,7 @@ export default function App() {
   const [loginToast, setLoginToast] = useState(false);
   const [isExecutiveDashboardOpen, setIsExecutiveDashboardOpen] = useState(false);
   const [isBureauModalOpen, setIsBureauModalOpen] = useState(false);
-  const [adminInitialTab, setAdminInitialTab] = useState<'summaries' | 'groupWorks'>('summaries');
+  const [adminInitialTab, setAdminInitialTab] = useState<'summaries'>('summaries');
 
   // Check URL hash for direct links to dashboard (#dashboard, #analytics, #stats) or bureau structure (#org-structure, #bureau-structure)
   useEffect(() => {
@@ -1106,18 +1104,6 @@ export default function App() {
     }).catch(() => null);
   };
 
-  // Optimistic local state update when adding/editing group work directly inside BureauStructureModal
-  const handleGroupWorkSaved = (savedItem: GroupWorkItem) => {
-    setData((prev) => {
-      const currentList = prev.groupWorks || [];
-      const exists = currentList.some((item) => item.id === savedItem.id);
-      const nextList = exists
-        ? currentList.map((item) => (item.id === savedItem.id ? savedItem : item))
-        : [savedItem, ...currentList];
-      return { ...prev, groupWorks: nextList };
-    });
-  };
-
   // Triggered after holding biometric fingerprint button for 3 seconds
   const handleBiometricSuccess = () => {
     const currentEmail = auth.currentUser?.email?.trim().toLowerCase() || '';
@@ -1354,11 +1340,6 @@ export default function App() {
               onClose={handleCloseBureauStructure}
               data={data}
               isAdminLoggedIn={isAdminLoggedIn}
-              onOpenAdminGroupWorks={() => {
-                setAdminInitialTab('groupWorks');
-                setIsAdminPanelOpen(true);
-              }}
-              onGroupWorkSaved={handleGroupWorkSaved}
             />
           </Suspense>
         )}

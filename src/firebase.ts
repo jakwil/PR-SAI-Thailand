@@ -32,8 +32,7 @@ import {
   ChatbotSettings,
   NewsSubscriber,
   NewsBroadcastLog,
-  MarqueeTickerSettings,
-  GroupWorkItem
+  MarqueeTickerSettings
 } from './types';
 
 // Initialize Firebase
@@ -407,8 +406,7 @@ export type AppCollectionName =
   | 'knowledgeBase'
   | 'publishedWorks'
   | 'viralClips'
-  | 'incidentTimeline'
-  | 'groupWorks';
+  | 'incidentTimeline';
 
 let seedingInFlight: Promise<void> | null = null;
 const LOCAL_DELETED_KEY = 'sai_deleted_mockup_keys_v1';
@@ -585,7 +583,6 @@ function buildCompactCacheData(data: Partial<AppData>): Partial<AppData> {
   if (Array.isArray(data.publishedWorks)) compact.publishedWorks = data.publishedWorks;
   if (Array.isArray(data.viralClips)) compact.viralClips = data.viralClips;
   if (Array.isArray(data.incidentTimeline)) compact.incidentTimeline = data.incidentTimeline;
-  if (Array.isArray(data.groupWorks)) compact.groupWorks = data.groupWorks;
   if (data.musicSettings) compact.musicSettings = data.musicSettings;
   if (data.chatbotSettings) compact.chatbotSettings = data.chatbotSettings;
   if (data.marqueeTicker) compact.marqueeTicker = data.marqueeTicker;
@@ -1255,11 +1252,11 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     const signal = controller?.signal;
 
     // 1. Check 1-doc sentinel + lightweight category aggregation counts (~5 read units total)
-    let versionDoc: { exists: boolean; data?: { groupWorksSeeded?: boolean; updatedAt?: string } } | null = null;
+    let versionDoc: { exists: boolean; data?: { updatedAt?: string } } | null = null;
     let worksCounts: PublishedWorksCounts | null = null;
     try {
       const [verRes, cntRes] = await Promise.allSettled([
-        fetchDocViaRest<{ groupWorksSeeded?: boolean; updatedAt?: string }>(
+        fetchDocViaRest<{ updatedAt?: string }>(
           'settings/mockup_version',
           signal
         ),
@@ -1327,7 +1324,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
       storiesRes,
       kbRes,
       timelineRes,
-      groupWorksRes,
       musicRes,
       chatbotRes,
       tickerRes,
@@ -1336,7 +1332,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
       fetchCollectionViaRest<HeroStory>('heroStories', signal),
       fetchCollectionViaRest<KnowledgeItem>('knowledgeBase', signal),
       fetchCollectionViaRest<IncidentMilestone>('incidentTimeline', signal),
-      fetchCollectionViaRest<GroupWorkItem>('groupWorks', signal),
       fetchDocViaRest<MusicSettings>('settings/music', signal),
       fetchDocViaRest<ChatbotSettings>('settings/chatbot', signal),
       fetchDocViaRest<MarqueeTickerSettings>('settings/marqueeTicker', signal),
@@ -1347,7 +1342,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
       storiesRes,
       kbRes,
       timelineRes,
-      groupWorksRes,
       musicRes,
       chatbotRes,
       tickerRes,
@@ -1364,7 +1358,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
 
     if (anyCollectionFulfilled) {
       const hasSeeded = Boolean(versionDoc?.exists);
-      const hasSeededGroupWorks = Boolean(versionDoc?.exists && versionDoc.data?.groupWorksSeeded);
       const partial: Partial<AppData> = {};
       let coverReady = false;
       let worksComplete = false;
@@ -1394,15 +1387,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
       if (timelineRes.status === 'fulfilled') {
         if (timelineRes.value.items.length > 0 || hasSeeded) {
           partial.incidentTimeline = timelineRes.value.items;
-        }
-      }
-      if (groupWorksRes.status === 'fulfilled') {
-        const list = [...groupWorksRes.value.items];
-        if (list.length > 0) {
-          list.sort((a, b) => (b.workDate || '').localeCompare(a.workDate || ''));
-          partial.groupWorks = list;
-        } else if (hasSeededGroupWorks) {
-          partial.groupWorks = [];
         }
       }
       if (musicRes.status === 'fulfilled' && musicRes.value.exists && musicRes.value.data) {
@@ -1454,7 +1438,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     kbRes,
     worksRes,
     timelineRes,
-    groupWorksRes,
     musicRes,
     chatbotRes,
     tickerRes,
@@ -1464,7 +1447,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     getDocs(collection(db, 'knowledgeBase')),
     getDocs(collection(db, 'publishedWorks')),
     getDocs(collection(db, 'incidentTimeline')),
-    getDocs(collection(db, 'groupWorks')),
     getDoc(doc(db, 'settings', 'music')),
     getDoc(doc(db, 'settings', 'chatbot')),
     getDoc(doc(db, 'settings', 'marqueeTicker')),
@@ -1476,7 +1458,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     kbRes,
     worksRes,
     timelineRes,
-    groupWorksRes,
     musicRes,
     chatbotRes,
     tickerRes,
@@ -1484,9 +1465,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
 
   const versionSnap = versionRes.status === 'fulfilled' ? versionRes.value : null;
   const hasSeeded = Boolean(versionSnap && versionSnap.exists());
-  const hasSeededGroupWorks = Boolean(
-    versionSnap && versionSnap.exists() && versionSnap.data()?.groupWorksSeeded
-  );
   const sdkRevision =
     versionSnap && versionSnap.exists()
       ? (versionSnap.data()?.updatedAt as string | undefined)
@@ -1539,18 +1517,6 @@ export async function fetchLatestPublicAppDataWithStatus(options?: {
     }
   }
 
-  if (groupWorksRes.status === 'fulfilled') {
-    const snap = groupWorksRes.value;
-    if (!snap.empty) {
-      const items: GroupWorkItem[] = [];
-      snap.forEach((d) => items.push({ ...(d.data() as GroupWorkItem), id: d.id }));
-      items.sort((a, b) => (b.workDate || '').localeCompare(a.workDate || ''));
-      partial.groupWorks = items;
-    } else if (hasSeededGroupWorks) {
-      partial.groupWorks = [];
-    }
-  }
-
   if (musicRes.status === 'fulfilled' && musicRes.value.exists()) {
     partial.musicSettings = musicRes.value.data() as MusicSettings;
   }
@@ -1581,7 +1547,6 @@ export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
 export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
   const unsubscribers: (() => void)[] = [];
   let hasSeededInFirestore = false;
-  let hasSeededGroupWorksInFirestore = false;
   const emptyCollectionsSeen = new Set<AppCollectionName>();
 
   // Watch mockup_version so we know whether Firestore owns empty collections
@@ -1590,10 +1555,7 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
     (docSnap) => {
       if (docSnap.exists()) {
         hasSeededInFirestore = true;
-        const versionData = docSnap.data();
-        hasSeededGroupWorksInFirestore = Boolean(versionData?.groupWorksSeeded);
         emptyCollectionsSeen.forEach((col) => {
-          if (col === 'groupWorks' && !hasSeededGroupWorksInFirestore) return;
           onUpdate({ [col]: [] } as Partial<AppData>);
         });
       }
@@ -1725,31 +1687,6 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
   );
   unsubscribers.push(unsubTimeline);
 
-  // 5b. Bureau Group Works (ผลงานตามกลุ่มงานโครงสร้างสำนัก)
-  const unsubGroupWorks = onSnapshot(
-    collection(db, 'groupWorks'),
-    (snapshot) => {
-      if (!snapshot.empty) {
-        emptyCollectionsSeen.delete('groupWorks');
-        const items: GroupWorkItem[] = [];
-        snapshot.forEach((docSnap) => {
-          items.push({ ...(docSnap.data() as GroupWorkItem), id: docSnap.id });
-        });
-        items.sort((a, b) => (b.workDate || '').localeCompare(a.workDate || ''));
-        onUpdate({ groupWorks: items });
-      } else {
-        emptyCollectionsSeen.add('groupWorks');
-        if (hasSeededGroupWorksInFirestore) {
-          onUpdate({ groupWorks: [] });
-        }
-      }
-    },
-    (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'groupWorks');
-    }
-  );
-  unsubscribers.push(unsubGroupWorks);
-
   // 6. Music Settings
   const unsubMusic = onSnapshot(
     doc(db, 'settings', 'music'),
@@ -1874,26 +1811,7 @@ export async function seedFirestoreIfEmpty(initialData: AppData) {
         }
       }
 
-      // If mockup_version already exists, only ensure groupWorks baseline is seeded once if missing
       if (versionDoc && versionDoc.exists()) {
-        const versionData = versionDoc.data();
-        if (!versionData?.groupWorksSeeded && (initialData.groupWorks || []).length > 0) {
-          const existingGw = await getDocs(collection(db, 'groupWorks'));
-          if (existingGw.empty) {
-            const localDeleted = getLocalDeletedSet();
-            const toWrite = (initialData.groupWorks || []).filter(
-              (item) => !localDeleted.has(`groupWorks:${item.id}`)
-            );
-            await Promise.all(
-              toWrite.map((item) => setDoc(doc(db, 'groupWorks', item.id), stripUndefined(item)))
-            );
-          }
-          await setDoc(
-            versionRef,
-            { groupWorksSeeded: true, updatedAt: new Date().toISOString() },
-            { merge: true }
-          );
-        }
         return;
       }
 
@@ -1920,7 +1838,6 @@ export async function seedFirestoreIfEmpty(initialData: AppData) {
         seedCollectionIfEmpty('publishedWorks', initialData.publishedWorks),
         seedCollectionIfEmpty('viralClips', initialData.viralClips),
         seedCollectionIfEmpty('incidentTimeline', initialData.incidentTimeline),
-        seedCollectionIfEmpty('groupWorks', initialData.groupWorks || []),
         setDoc(doc(db, 'settings', 'music'), stripUndefined(defaultMusicSettings), { merge: true }),
         setDoc(doc(db, 'settings', 'chatbot'), stripUndefined(defaultChatbotSettings), { merge: true }),
       ]);
@@ -1929,7 +1846,6 @@ export async function seedFirestoreIfEmpty(initialData: AppData) {
         versionRef,
         {
           version: 'v2_multimodal_news',
-          groupWorksSeeded: true,
           seededAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           categories: ['photo', 'infographic', 'video'],
@@ -1971,15 +1887,8 @@ export async function saveSingleItemToFirestore<T extends { id: string }>(
 ): Promise<void> {
   const currentEmail = auth.currentUser?.email;
   const isAdmin = isAuthorizedAdminEmail(currentEmail);
-  const isPasscodeContributorForGroupWorks =
-    collectionName === 'groupWorks' && options?.contributorPasscodeVerified === true;
-
-  if (!isAdmin && !isPasscodeContributorForGroupWorks) {
-    throw new Error(
-      collectionName === 'groupWorks'
-        ? 'กรุณายืนยัน Passcode ส่งผลงานกลุ่มงาน หรือเข้าสู่ระบบผู้ดูแลระบบก่อนบันทึกผลงาน'
-        : 'กรุณาเข้าสู่ระบบด้วยบัญชี Google Admin ก่อนบันทึกข้อมูล'
-    );
+  if (!isAdmin) {
+    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google Admin ก่อนบันทึกข้อมูล');
   }
   if (!item.id) {
     throw new Error('ไม่พบรหัสเอกสารสำหรับบันทึก');
@@ -1987,9 +1896,7 @@ export async function saveSingleItemToFirestore<T extends { id: string }>(
   try {
     await setDoc(doc(db, collectionName, item.id), stripUndefined(item));
     if (isAdmin) {
-      await bumpPublicDataRevision(
-        collectionName === 'groupWorks' ? { groupWorksSeeded: true } : undefined
-      );
+      await bumpPublicDataRevision();
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `${collectionName}/${item.id}`);
@@ -2170,11 +2077,6 @@ export async function syncAllDataToFirestore(data: AppData) {
   if (data.incidentTimeline) {
     for (const tl of data.incidentTimeline) {
       await safeSet('incidentTimeline', tl.id, tl);
-    }
-  }
-  if (data.groupWorks) {
-    for (const gw of data.groupWorks) {
-      await safeSet('groupWorks', gw.id, gw);
     }
   }
   if (data.musicSettings) {

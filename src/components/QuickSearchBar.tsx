@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { AppData } from '../types';
 import { EAUDIT_FAQS, EAUDIT_DEEP_DIVE } from '../data/eAuditData';
-import { BUREAU_GROUPS, defaultGroupWorks } from '../data/bureauStructure';
+import { BUREAU_GROUPS } from '../data/bureauStructure';
 import { playDigitalSound } from '../utils/audioEffects';
 
 export type SearchDomainKey =
@@ -308,23 +308,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
           openBureau: true,
         },
         [g.shortName, ...g.missions]
-      );
-    }
-
-    const groupWorksSource =
-      data.groupWorks && data.groupWorks.length > 0 ? data.groupWorks : defaultGroupWorks;
-    for (const gw of groupWorksSource) {
-      pushEntry(
-        {
-          id: `bureau-work-${gw.id}`,
-          domain: 'bureau',
-          title: gw.title,
-          subtitle: gw.description,
-          metaLeft: gw.badge || 'ผลงานกลุ่มงาน',
-          metaRight: gw.workDate,
-          openBureau: true,
-        },
-        [gw.groupId, gw.mediaType]
       );
     }
 

@@ -12,7 +12,7 @@ import {
   FolderKanban,
   Home,
 } from 'lucide-react';
-import { AppData, BureauGroupId, GroupWorkItem } from '../types';
+import { AppData, BureauGroupId } from '../types';
 import {
   BUREAU_EXECUTIVE_TITLE,
   BUREAU_GROUPS,
@@ -26,8 +26,6 @@ interface BureauStructureModalProps {
   onClose: () => void;
   data: AppData;
   isAdminLoggedIn?: boolean;
-  onOpenAdminGroupWorks?: () => void;
-  onGroupWorkSaved?: (savedItem: GroupWorkItem) => void;
 }
 
 function renderGroupIcon(groupId: BureauGroupId, className = 'w-5 h-5') {

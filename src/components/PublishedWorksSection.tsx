@@ -56,7 +56,7 @@ const RESOLUTION_STYLES: Record<string, ResolutionConfig> = {
   '9:16': {
     label: '9:16 Vertical Reel',
     badge: '9:16 Reel',
-    shelfWidthClass: 'w-[170px] sm:w-[196px]',
+    shelfWidthClass: 'w-[120px] sm:w-[138px]',
     aspectClass: 'aspect-[9/16]',
     aspectRatio: '9/16',
     Icon: Smartphone,
@@ -64,7 +64,7 @@ const RESOLUTION_STYLES: Record<string, ResolutionConfig> = {
   '16:9': {
     label: '16:9 Widescreen HD',
     badge: '16:9 HD',
-    shelfWidthClass: 'w-[280px] sm:w-[340px]',
+    shelfWidthClass: 'w-[196px] sm:w-[238px]',
     aspectClass: 'aspect-video',
     aspectRatio: '16/9',
     Icon: Tv,
@@ -72,7 +72,7 @@ const RESOLUTION_STYLES: Record<string, ResolutionConfig> = {
   '21:9': {
     label: '21:9 Ultrawide Cinema',
     badge: '21:9 Cinema',
-    shelfWidthClass: 'w-[300px] sm:w-[400px]',
+    shelfWidthClass: 'w-[210px] sm:w-[280px]',
     aspectClass: 'aspect-[21/9]',
     aspectRatio: '21/9',
     Icon: Film,
@@ -80,7 +80,7 @@ const RESOLUTION_STYLES: Record<string, ResolutionConfig> = {
   '1:1': {
     label: '1:1 Square Feed',
     badge: '1:1 Square',
-    shelfWidthClass: 'w-[210px] sm:w-[240px]',
+    shelfWidthClass: 'w-[148px] sm:w-[168px]',
     aspectClass: 'aspect-square',
     aspectRatio: '1/1',
     Icon: Tv,
@@ -88,7 +88,7 @@ const RESOLUTION_STYLES: Record<string, ResolutionConfig> = {
   '4:3': {
     label: '4:3 Classic Studio',
     badge: '4:3 Studio',
-    shelfWidthClass: 'w-[260px] sm:w-[290px]',
+    shelfWidthClass: 'w-[182px] sm:w-[203px]',
     aspectClass: 'aspect-[4/3]',
     aspectRatio: '4/3',
     Icon: Tv,
@@ -609,7 +609,7 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
                         ref={(el) => {
                           rowRefs.current[group.key] = el;
                         }}
-                        className="flex items-start gap-6 overflow-x-auto overflow-y-hidden scroll-smooth snap-x pb-2 no-scrollbar"
+                        className="flex items-start gap-4 sm:gap-5 overflow-x-auto overflow-y-hidden scroll-smooth snap-x pb-2 no-scrollbar"
                         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                       >
                         {(() => {
@@ -621,15 +621,19 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
                             <>
                               {visibleItems.map((work) => {
                                 const resConfig = getResolutionConfig(work);
+                                const isInfographic = group.key === 'infographic';
                                 const widthClass = isVerticalShelf
-                                  ? 'w-[168px] sm:w-[196px]'
-                                  : group.key === 'infographic' || group.key === 'photo'
-                                    ? 'w-[240px] sm:w-[280px]'
-                                    : resConfig.shelfWidthClass;
+                                  ? 'w-[120px] sm:w-[138px]'
+                                  : isInfographic
+                                    ? 'w-[142px] sm:w-[162px]'
+                                    : group.key === 'photo'
+                                      ? 'w-[168px] sm:w-[196px]'
+                                      : resConfig.shelfWidthClass;
                                 const aspectClass = isVerticalShelf
                                   ? 'aspect-[9/16]'
-                                  : resConfig.aspectClass;
-                                const isInfographic = group.key === 'infographic';
+                                  : isInfographic
+                                    ? 'aspect-[3/4]'
+                                    : resConfig.aspectClass;
 
                                 return (
                                   <button
@@ -661,17 +665,17 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
                                     </div>
 
                                     {/* Title & small grey meta below the image */}
-                                    <div className="pt-3 space-y-1">
-                                      <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+                                    <div className="pt-2.5 space-y-1">
+                                      <div className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)] truncate">
                                         <span>{group.shortLabel}</span>
-                                        {!isVerticalShelf && (
+                                        {!isVerticalShelf && !isInfographic && (
                                           <>
                                             <span aria-hidden="true">·</span>
                                             <span>{resConfig.badge}</span>
                                           </>
                                         )}
                                       </div>
-                                      <h4 className="text-[17px] leading-[28px] font-medium text-[var(--text-heading)] group-hover:text-[var(--accent-blue)] transition-colors line-clamp-2">
+                                      <h4 className="text-[14px] leading-[22px] sm:text-[15px] sm:leading-[23px] font-medium text-[var(--text-heading)] group-hover:text-[var(--accent-blue)] transition-colors line-clamp-2">
                                         {work.title}
                                       </h4>
                                     </div>
@@ -692,10 +696,12 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
                                       [group.key]: (prev[group.key] ?? SHELF_INITIAL_COUNT) + SHELF_LOAD_STEP,
                                     }));
                                   }}
-                                  className={`shrink-0 snap-start rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-alt)] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:shadow-[0_6px_18px_rgba(15,23,42,0.1)] hover:border-[var(--accent-blue)] flex flex-col items-center justify-center gap-2 px-4 text-center transition-all cursor-pointer ${
+                                  className={`shrink-0 snap-start rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-alt)] shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:shadow-[0_6px_18px_rgba(15,23,42,0.1)] hover:border-[var(--accent-blue)] flex flex-col items-center justify-center gap-2 px-3 text-center transition-all cursor-pointer ${
                                     isVerticalShelf
-                                      ? 'w-[168px] sm:w-[196px] aspect-[9/16]'
-                                      : 'w-[220px] sm:w-[260px] aspect-video'
+                                      ? 'w-[120px] sm:w-[138px] aspect-[9/16]'
+                                      : group.key === 'infographic'
+                                        ? 'w-[142px] sm:w-[162px] aspect-[3/4]'
+                                        : 'w-[154px] sm:w-[182px] aspect-video'
                                   }`}
                                   title="โหลดเพิ่มเติม"
                                 >
@@ -751,10 +757,12 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
                   {filteredWorks.length > 0 && (
                     <>
                       <div
-                        className={`grid gap-6 ${
+                        className={`grid gap-4 sm:gap-5 ${
                           isVerticalGrid
-                            ? 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
-                            : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+                            ? 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6'
+                            : activeGroup.key === 'infographic'
+                              ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
+                              : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
                         }`}
                       >
                         {filteredWorks.slice(0, gridLimit).map((work) => {
@@ -770,7 +778,11 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
                             >
                               <div
                                 className={`w-full overflow-hidden rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] shadow-[0_3px_12px_rgba(15,23,42,0.06)] group-hover:shadow-[0_10px_24px_rgba(15,23,42,0.12)] dark:shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition-shadow duration-200 ${
-                                  isVerticalGrid ? 'aspect-[9/16]' : resConfig.aspectClass
+                                  isVerticalGrid
+                                    ? 'aspect-[9/16]'
+                                    : isInfographic
+                                      ? 'aspect-[3/4]'
+                                      : resConfig.aspectClass
                                 }`}
                               >
                                 <img
@@ -790,17 +802,17 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
                                 />
                               </div>
 
-                              <div className="pt-3 space-y-1">
-                                <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+                              <div className="pt-2.5 space-y-1">
+                                <div className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)] truncate">
                                   <span>{activeGroup.shortLabel}</span>
-                                  {!isVerticalGrid && (
+                                  {!isVerticalGrid && !isInfographic && (
                                     <>
                                       <span aria-hidden="true">·</span>
                                       <span>{resConfig.badge}</span>
                                     </>
                                   )}
                                 </div>
-                                <h4 className="text-[17px] leading-[28px] font-medium text-[var(--text-heading)] group-hover:text-[var(--accent-blue)] transition-colors line-clamp-2">
+                                <h4 className="text-[14px] leading-[22px] sm:text-[15px] sm:leading-[23px] font-medium text-[var(--text-heading)] group-hover:text-[var(--accent-blue)] transition-colors line-clamp-2">
                                   {work.title}
                                 </h4>
                               </div>
