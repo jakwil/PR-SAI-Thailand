@@ -29,9 +29,16 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 function readStoredTheme(): SiteTheme {
-  if (typeof window === 'undefined') return 'clean';
-  const stored = window.localStorage.getItem(SITE_THEME_KEY);
-  return stored === 'royal' ? 'royal' : 'clean';
+  if (typeof window !== 'undefined') {
+    try {
+      if (window.localStorage.getItem(SITE_THEME_KEY) === 'royal') {
+        window.localStorage.setItem(SITE_THEME_KEY, 'clean');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return 'clean';
 }
 
 function readStoredFontScale(): FontScale {
