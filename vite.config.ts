@@ -1,7 +1,9 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 /**
  * Downlevel CSS Media Queries Level 4 range syntax (`(width >= 64rem)`, `(width <= 40rem)`)
@@ -40,16 +42,181 @@ function safariMediaCompatPlugin(): Plugin {
   };
 }
 
-export default defineConfig(() => {
+function renameAdminHtmlPlugin(): Plugin {
   return {
-    plugins: [react(), tailwindcss(), safariMediaCompatPlugin()],
+    name: 'rename-admin-html',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const adminAsset = bundle['admin.html'];
+      if (adminAsset && adminAsset.type === 'asset') {
+        adminAsset.fileName = 'index.html';
+      }
+    },
+  };
+}
+
+function copyAdminPwaAssetsPlugin(): Plugin {
+  const files = [
+    'pwa-192x192.png',
+    'pwa-512x512.png',
+    'pwa-maskable-512x512.png',
+    'apple-touch-icon.png',
+    'icon.svg',
+    '_headers',
+  ];
+  return {
+    name: 'copy-admin-pwa-assets',
+    apply: 'build',
+    closeBundle() {
+      const srcDir = path.resolve(import.meta.dirname, 'admin-pwa');
+      const outDir = path.resolve(import.meta.dirname, 'dist-admin');
+      if (!fs.existsSync(outDir)) return;
+      for (const file of files) {
+        const src = path.join(srcDir, file);
+        const dest = path.join(outDir, file);
+        if (fs.existsSync(src)) {
+          fs.copyFileSync(src, dest);
+        }
+      }
+      const indexPath = path.join(outDir, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        let html = fs.readFileSync(indexPath, 'utf8');
+        let seen = false;
+        html = html.replace(/<link\s+rel=["']manifest["'][^>]*\/?>/gi, (match) => {
+          if (seen) return '';
+          seen = true;
+          return match;
+        });
+        fs.writeFileSync(indexPath, html, 'utf8');
+      }
+    },
+  };
+}
+
+export default defineConfig(() => {
+  const target = process.env.BUILD_TARGET;
+  const isAdminBuild = target === 'admin';
+  const isPublicBuild = target === 'public';
+
+  const input: Record<string, string> = isAdminBuild
+    ? { index: path.resolve(import.meta.dirname, 'admin.html') }
+    : isPublicBuild
+    ? { index: path.resolve(import.meta.dirname, 'index.html') }
+    : {
+        index: path.resolve(import.meta.dirname, 'index.html'),
+        admin: path.resolve(import.meta.dirname, 'admin.html'),
+      };
+
+  const outDir = isAdminBuild ? 'dist-admin' : isPublicBuild ? 'dist-public' : 'dist';
+
+  return {
+    base: isAdminBuild ? './' : '/',
+    plugins: [
+      react(),
+      tailwindcss(),
+      safariMediaCompatPlugin(),
+      ...(isAdminBuild
+        ? [
+            renameAdminHtmlPlugin(),
+            copyAdminPwaAssetsPlugin(),
+            VitePWA({
+              registerType: 'autoUpdate',
+              injectRegister: false,
+              filename: 'sw.js',
+              manifestFilename: 'manifest.webmanifest',
+              manifest: {
+                id: './',
+                name: 'PR - SAI Thailand Admin',
+                short_name: 'SAI Admin',
+                description:
+                  'ระบบบริหารจัดการข้อมูลข่าวสารและคลังสื่อสำหรับผู้ดูแลระบบ PR - SAI Thailand',
+                lang: 'th',
+                start_url: './',
+                scope: './',
+                display: 'standalone',
+                display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
+                orientation: 'any',
+                theme_color: '#09244F',
+                background_color: '#09244F',
+                categories: ['business', 'productivity'],
+                icons: [
+                  {
+                    src: './pwa-192x192.png',
+                    sizes: '192x192',
+                    type: 'image/png',
+                    purpose: 'any',
+                  },
+                  {
+                    src: './pwa-512x512.png',
+                    sizes: '512x512',
+                    type: 'image/png',
+                    purpose: 'any',
+                  },
+                  {
+                    src: './pwa-maskable-512x512.png',
+                    sizes: '512x512',
+                    type: 'image/png',
+                    purpose: 'maskable',
+                  },
+                ],
+              },
+              workbox: {
+                navigateFallback: 'index.html',
+                navigateFallbackDenylist: [/^\/api\//, /^\/__/],
+                globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+                globIgnores: ['aistudio/**', 'uploads/**', 'images/**'],
+                maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+                runtimeCaching: [
+                  {
+                    urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+                    handler: 'CacheFirst',
+                    options: {
+                      cacheName: 'google-fonts-cache',
+                      expiration: {
+                        maxEntries: 10,
+                        maxAgeSeconds: 60 * 60 * 24 * 365,
+                      },
+                      cacheableResponse: {
+                        statuses: [0, 200],
+                      },
+                    },
+                  },
+                  {
+                    urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+                    handler: 'CacheFirst',
+                    options: {
+                      cacheName: 'gstatic-fonts-cache',
+                      expiration: {
+                        maxEntries: 10,
+                        maxAgeSeconds: 60 * 60 * 24 * 365,
+                      },
+                      cacheableResponse: {
+                        statuses: [0, 200],
+                      },
+                    },
+                  },
+                ],
+              },
+              devOptions: {
+                enabled: false,
+              },
+            }),
+          ]
+        : []),
+    ],
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     build: {
+      outDir,
+      emptyOutDir: true,
       cssTarget: ['safari15', 'chrome98'],
+      sourcemap: false,
+      rollupOptions: {
+        input,
+      },
     },
     server: {
       allowedHosts: true as const,

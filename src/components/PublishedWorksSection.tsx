@@ -321,18 +321,43 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
     }
   };
 
+  const getSafeExternalHref = (rawUrl?: string): string => {
+    const trimmed = rawUrl?.trim() || '';
+    if (!trimmed) return '#';
+    if (trimmed.startsWith('#')) {
+      return /^#[a-zA-Z0-9_-]+$/.test(trimmed) ? trimmed : '#';
+    }
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+      return trimmed;
+    }
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : '#';
+      } catch {
+        return '#';
+      }
+    }
+    if (trimmed.includes('.') && !/\s/.test(trimmed)) {
+      try {
+        const parsed = new URL(`https://${trimmed}`);
+        return parsed.protocol === 'https:' ? parsed.toString() : '#';
+      } catch {
+        return '#';
+      }
+    }
+    return '#';
+  };
+
   const handleOpenCard = (work: PublishedWork) => {
     playDigitalSound('click');
-    let targetUrl = work.linkUrl?.trim() || '';
-    if (targetUrl && targetUrl !== '#' && !targetUrl.startsWith('#')) {
-      if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
-        targetUrl = `https://${targetUrl}`;
-      }
-      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    const safeUrl = getSafeExternalHref(work.linkUrl);
+    if (safeUrl && safeUrl !== '#' && !safeUrl.startsWith('#')) {
+      window.open(safeUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-    if (targetUrl.startsWith('#')) {
-      const el = document.querySelector(targetUrl);
+    if (safeUrl.startsWith('#') && /^#[a-zA-Z0-9_-]+$/.test(safeUrl)) {
+      const el = document.querySelector(safeUrl);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth' });
         return;
@@ -961,7 +986,7 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
                     </div>
 
                     <a
-                      href={activeModalWork.linkUrl}
+                      href={getSafeExternalHref(activeModalWork.linkUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[4px] bg-white text-[#171A20] font-medium text-[13px] hover:bg-[#F4F4F4] transition-colors cursor-pointer"
@@ -1068,7 +1093,7 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
                     <span>แชร์เพิ่มเติม</span>
                   </button>
                   <a
-                    href={activeModalWork.linkUrl}
+                    href={getSafeExternalHref(activeModalWork.linkUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-primary !h-[40px]"

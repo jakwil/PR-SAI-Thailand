@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react';
 import {
   X,
   Plus,
@@ -54,6 +54,7 @@ import {
   Tag,
   LayoutGrid
 } from 'lucide-react';
+import { AdminPWAInstallButton } from './AdminPWAInstallButton';
 import {
   AppData,
   KnowledgeItem,
@@ -78,7 +79,8 @@ import {
   deleteMultipleItemsFromFirestore,
   saveSingleItemToFirestore,
   saveChatbotSettings,
-  saveMarqueeTickerSettings
+  saveMarqueeTickerSettings,
+  getAdminAuthHeaders
 } from '../firebase';
 import { getAnalyticsSummary, AnalyticsSummary } from '../utils/analytics';
 import { ShareModal } from './ShareModal';
@@ -332,13 +334,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [workMonthFilter, setWorkMonthFilter] = useState<string>('all');
   const [workSortOrder, setWorkSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [workGroupByMonth, setWorkGroupByMonth] = useState<boolean>(true);
-  const [collapsedWorkMonths, setCollapsedWorkMonths] = useState<Record<string, boolean>>({});
+  const [expandedWorkMonths, setExpandedWorkMonths] = useState<Record<string, boolean>>({});
+  const [workVisibleCounts, setWorkVisibleCounts] = useState<Record<string, number>>({});
+  const deferredWorkSearchQuery = useDeferredValue(workSearchQuery);
+  const INITIAL_WORKS_PAGE_SIZE = 24;
+  const WORKS_PAGE_STEP = 48;
   const [editingClip, setEditingClip] = useState<Partial<ViralClip> | null>(null);
   const [editingMilestone, setEditingMilestone] = useState<Partial<IncidentMilestone> | null>(null);
 
+  const selectedWorkIdSet = useMemo(() => new Set(selectedWorkIds), [selectedWorkIds]);
+
   useEffect(() => {
     const validIds = new Set(data.publishedWorks.map((w) => w.id));
-    setSelectedWorkIds((prev) => prev.filter((id) => validIds.has(id)));
+    setSelectedWorkIds((prev) => (prev.every((id) => validIds.has(id)) ? prev : prev.filter((id) => validIds.has(id))));
     setPreviewWork((prev) => (prev ? data.publishedWorks.find((w) => w.id === prev.id) || null : null));
   }, [data.publishedWorks]);
 
@@ -349,6 +357,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     return map;
   }, [data.publishedWorks]);
+
+  // Precompute lowercase search text once per data change so typing never rebuilds 2,000+ strings
+  const workSearchIndexMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const work of data.publishedWorks) {
+      const info = workDateMap.get(work.id) || parseWorkDateInfo(work);
+      map.set(
+        work.id,
+        [
+          work.title,
+          work.category,
+          work.description,
+          work.badge,
+          work.publishDate,
+          info.monthLabel,
+          info.formattedDate,
+          work.creator,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+      );
+    }
+    return map;
+  }, [data.publishedWorks, workDateMap]);
 
   const workMonthOptions = useMemo(() => {
     const counts = new Map<string, { key: string; label: string; count: number }>();
@@ -383,27 +416,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }, [workMonthFilter, workMonthOptions]);
 
+  // Reset pagination caps cleanly whenever filter, search, or sort changes
+  useEffect(() => {
+    setWorkVisibleCounts({});
+  }, [workMonthFilter, deferredWorkSearchQuery, workSortOrder, workGroupByMonth]);
+
   const filteredSortedWorks = useMemo(() => {
-    const q = workSearchQuery.trim().toLowerCase();
+    const q = deferredWorkSearchQuery.trim().toLowerCase();
     const filtered = data.publishedWorks.filter((work) => {
       const info = workDateMap.get(work.id) || parseWorkDateInfo(work);
       if (workMonthFilter !== 'all' && info.monthKey !== workMonthFilter) {
         return false;
       }
       if (q) {
-        const hay = [
-          work.title,
-          work.category,
-          work.description,
-          work.badge,
-          work.publishDate,
-          info.monthLabel,
-          info.formattedDate,
-          work.creator,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
+        const hay = workSearchIndexMap.get(work.id) || '';
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -419,7 +445,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
       return a.title.localeCompare(b.title, 'th');
     });
-  }, [data.publishedWorks, workDateMap, workMonthFilter, workSearchQuery, workSortOrder]);
+  }, [
+    data.publishedWorks,
+    workDateMap,
+    workSearchIndexMap,
+    workMonthFilter,
+    deferredWorkSearchQuery,
+    workSortOrder,
+  ]);
 
   const groupedWorksByMonth = useMemo(() => {
     const groups = new Map<string, { monthKey: string; monthLabel: string; items: PublishedWork[] }>();
@@ -492,9 +525,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const isPagesDev = typeof window !== 'undefined' && window.location.hostname.endsWith('.pages.dev');
       if (!isPagesDev) {
         try {
+          const authHeaders = await getAdminAuthHeaders();
           const res = await fetch('/api/upload-cover', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
             body: JSON.stringify({
               imageBase64: compressedDataUrl,
               filename: file.name,
@@ -816,45 +850,66 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleExportReport = () => {
     playDigitalSound('select');
+    const mediaTypeCounts = {
+      video: data.publishedWorks.filter((w) => w.mediaType === 'video').length,
+      photo: data.publishedWorks.filter((w) => w.mediaType === 'photo').length,
+      infographic: data.publishedWorks.filter((w) => w.mediaType === 'infographic').length,
+      report: data.publishedWorks.filter((w) => w.mediaType === 'report').length,
+      other: data.publishedWorks.filter(
+        (w) => !w.mediaType || !['video', 'photo', 'infographic', 'report'].includes(w.mediaType)
+      ).length,
+    };
+    const totalAllItems =
+      (data.heroStories || []).length +
+      data.knowledgeBase.length +
+      data.publishedWorks.length +
+      data.viralClips.length +
+      data.incidentTimeline.length;
+
+    const latestWorks = [...data.publishedWorks]
+      .sort((a, b) => (workDateMap.get(b.id)?.sortTimestamp || 0) - (workDateMap.get(a.id)?.sortTimestamp || 0))
+      .slice(0, 20);
+
     const rows = [
-      ['รายงานสรุปภาพรวมระบบและการแชร์ข่าว สำนักงานการตรวจเงินแผ่นดิน (สตง.)'],
+      ['รายงานสรุปข้อมูลจริงจากฐานข้อมูล Firestore - สำนักงานการตรวจเงินแผ่นดิน (สตง.)'],
       ['วันที่จัดทำรายงาน', new Date().toLocaleDateString('th-TH'), new Date().toLocaleTimeString('th-TH')],
       [],
-      ['=== 1. สถิติผู้เข้าชมและภาพรวม (Traffic & Engagement Overview) ==='],
-      ['ผู้เข้าชมรวม (Total Visitors)', analyticsData.totalVisitors],
-      ['ผู้เข้าชมวันนี้ (Today Visitors)', analyticsData.todayVisitors],
-      ['อัตราการเติบโตของผู้เข้าชม (Growth Rate)', `${analyticsData.visitorGrowthPct}%`],
-      ['การแชร์ข่าวสารรวม (Total Shares)', analyticsData.totalShares],
-      ['การแชร์วันนี้ (Today Shares)', analyticsData.todayShares],
-      ['อัตราการเติบโตของการแชร์', `${analyticsData.shareGrowthPct}%`],
-      ['เวลาเฉลี่ยในเว็บไซต์ (Avg Engagement Duration)', analyticsData.avgEngagementTime],
-      ['Bounce Rate', `${analyticsData.bounceRatePct}%`],
+      ['=== 1. สรุปจำนวนข้อมูลจริงในฐานข้อมูล (Firestore Live Counts) ==='],
+      ['คลังข้อมูลและสื่อทั้งหมด', totalAllItems],
+      ['ภาพข่าว Highlight (Hero Stories)', `${(data.heroStories || []).length} / 10`],
+      ['คลังสื่อดิจิทัล (Media Library)', data.publishedWorks.length],
+      ['คลิปวิดีโอ (Viral Clips)', data.viralClips.length],
+      ['คลังความรู้ AI Training Data', data.knowledgeBase.length],
+      ['ไทม์ไลน์อาคาร สตง.', data.incidentTimeline.length],
+      ['สถานะ AI Chatbot', chatbotSettings.enabled ? 'เปิดใช้งาน' : 'ปิดใช้งาน'],
+      ['ข้อความแถบประกาศวิ่งที่เปิดแสดง', `${(tickerSettings.messages || []).filter((m) => m.active !== false).length} / ${(tickerSettings.messages || []).length}`],
+      ['ผู้ติดตามข่าว (ในระบบ)', (data.newsSubscribers || []).length],
+      ['ประวัติส่งแจ้งเตือนข่าว (ในระบบ)', (data.newsBroadcasts || []).length],
       [],
-      ['=== 2. สัดส่วนช่องทางการแชร์ข่าว (Share Platform Breakdown) ==='],
+      ['=== 2. สัดส่วนประเภทสื่อจริงใน Media Library ==='],
+      ['วิดีโอ (video)', mediaTypeCounts.video],
+      ['ภาพข่าว (photo)', mediaTypeCounts.photo],
+      ['อินโฟกราฟิก (infographic)', mediaTypeCounts.infographic],
+      ['รายงาน (report)', mediaTypeCounts.report],
+      ['อื่นๆ / ไม่ระบุประเภท', mediaTypeCounts.other],
+      [],
+      ['=== 3. สถิติการกดแชร์ที่บันทึกบนเบราว์เซอร์เครื่องนี้ (Local Device Events) ==='],
+      ['ยอดการแชร์ที่บันทึกบนเครื่องนี้', analyticsData.totalShares],
       ['แชร์ผ่าน LINE', analyticsData.platformShares.line],
       ['แชร์ผ่าน Facebook', analyticsData.platformShares.facebook],
       ['แชร์ผ่าน X (Twitter)', analyticsData.platformShares.twitter],
-      ['คัดลอกลิงก์ตรง (Direct Link Copy)', analyticsData.platformShares.copy_link],
-      ['แชร์ผ่านระบบปฏิบัติการมือถือ (Native Share)', analyticsData.platformShares.native],
+      ['คัดลอกลิงก์ตรง', analyticsData.platformShares.copy_link],
+      ['แชร์ผ่านระบบมือถือ (Native)', analyticsData.platformShares.native],
       [],
-      ['=== 3. อันดับข่าวและสื่อที่ถูกแชร์มากที่สุด (Top Shared News & Media Ranking) ==='],
-      ['อันดับ', 'ชื่อข่าว/หัวข้อ', 'หมวดหมู่', 'ยอดแชร์รวม', 'ยอดเข้าชม', 'กิจกรรมล่าสุด'],
-      ...analyticsData.topSharedItems.map((item, idx) => [
+      ['=== 4. รายการสื่อเผยแพร่ล่าสุด 20 รายการ (จาก Firestore) ==='],
+      ['ลำดับ', 'ชื่อสื่อ/ข่าว', 'ประเภท', 'หมวดหมู่', 'วันที่เผยแพร่'],
+      ...latestWorks.map((w, idx) => [
         idx + 1,
-        `"${item.title.replace(/"/g, '""')}"`,
-        item.category,
-        item.shares,
-        item.views,
-        item.lastShared,
+        `"${(w.title || '').replace(/"/g, '""')}"`,
+        w.mediaType || '-',
+        `"${(w.category || '-').replace(/"/g, '""')}"`,
+        workDateMap.get(w.id)?.formattedDate || w.publishDate || '-',
       ]),
-      [],
-      ['=== 4. ฐานข้อมูลและสื่อในระบบ (Total Repositories Summary) ==='],
-      ['ภาพข่าวม้าหมุน Hero Stories', `${(data.heroStories || []).length} / 10 เรื่อง`],
-      ['คลังความรู้ AI Grounding', `${data.knowledgeBase.length} หัวข้อ`],
-      ['คลังสื่อดิจิทัล Published Works', `${data.publishedWorks.length} ชิ้นงาน`],
-      ['คลิปและข่าวไวรัล Viral Clips', `${data.viralClips.length} คลิป`],
-      ['จุดไทม์ไลน์อาคาร สตง.', `${data.incidentTimeline.length} บันทึก`],
-      ['สถานะระบบ AI Chatbot', chatbotSettings.enabled ? 'เปิดใช้งาน' : 'ปิดใช้งาน'],
     ];
 
     const csvContent = '\uFEFF' + rows.map((e) => e.join(',')).join('\n');
@@ -1152,7 +1207,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     playDigitalSound('select');
     const targetIds = filteredSortedWorks.map((w) => w.id);
     if (targetIds.length === 0) return;
-    const allVisibleSelected = targetIds.every((id) => selectedWorkIds.includes(id));
+    const allVisibleSelected = targetIds.every((id) => selectedWorkIdSet.has(id));
     if (allVisibleSelected) {
       const targetSet = new Set(targetIds);
       setSelectedWorkIds((prev) => prev.filter((id) => !targetSet.has(id)));
@@ -1165,7 +1220,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     playDigitalSound('select');
     const monthIds = monthItems.map((w) => w.id);
     if (monthIds.length === 0) return;
-    const allMonthSelected = monthIds.every((id) => selectedWorkIds.includes(id));
+    const allMonthSelected = monthIds.every((id) => selectedWorkIdSet.has(id));
     if (allMonthSelected) {
       const monthSet = new Set(monthIds);
       setSelectedWorkIds((prev) => prev.filter((id) => !monthSet.has(id)));
@@ -1434,6 +1489,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 บันทึกแล้ว
               </span>
             )}
+            <AdminPWAInstallButton variant="light" />
             <button
               onClick={onLogout}
               className="btn-secondary !h-9 !px-3 !text-[13px] !text-[#DC2626]"
@@ -1582,93 +1638,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)]">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <div className="w-8 h-8 rounded-[8px] bg-[var(--accent-blue)]/20 border border-[var(--border-default)] flex items-center justify-center text-white">
+                    <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] flex items-center justify-center text-[var(--accent-blue)]">
                       <BarChart3 className="w-4 h-4" />
                     </div>
                     <h3 className="text-base sm:text-lg font-medium text-[var(--text-heading)] flex items-center gap-2">
-                      <span>แดชบอร์ดสรุปภาพรวมและสถิติ (Executive Summaries)</span>
+                      <span>ภาพรวมข้อมูลจริงจากฐานข้อมูล (Firestore Live Overview)</span>
                     </h3>
                   </div>
-                  <p className="text-xs text-[var(--text-body)]">
-                    รายงานความเคลื่อนไหวผู้เข้าชม (Visitors Traffic), สถิติการแชร์ข่าวสาร (News Shares), คลังสื่อดิจิทัล และสถานะระบบ 24 ชม.
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    แสดงเฉพาะข้อมูลจริงที่บันทึกอยู่ในฐานข้อมูล Firestore เท่านั้น ไม่มีตัวเลขจำลองหรือค่าประมาณการ
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {/* Period Filter Buttons */}
-                  <div className="flex items-center bg-[var(--surface-alt)] border border-[var(--border-default)] p-1 rounded-[8px]">
-                    <button
-                      onClick={() => {
-                        playDigitalSound('blip');
-                        setTimeframe('today');
-                      }}
-                      className={`px-2.5 py-1 rounded-[4px] text-xs font-medium transition-all ${
-                        timeframe === 'today'
-                          ? 'bg-[var(--accent-blue)] text-white font-medium'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
-                      } `}
-                    >
-                      วันนี้
-                    </button>
-                    <button
-                      onClick={() => {
-                        playDigitalSound('blip');
-                        setTimeframe('7days');
-                      }}
-                      className={`px-2.5 py-1 rounded-[4px] text-xs font-medium transition-all ${
-                        timeframe === '7days'
-                          ? 'bg-[var(--accent-blue)] text-white font-medium'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
-                      } `}
-                    >
-                      7 วันล่าสุด
-                    </button>
-                    <button
-                      onClick={() => {
-                        playDigitalSound('blip');
-                        setTimeframe('30days');
-                      }}
-                      className={`px-2.5 py-1 rounded-[4px] text-xs font-medium transition-all ${
-                        timeframe === '30days'
-                          ? 'bg-[var(--accent-blue)] text-white font-medium'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
-                      } `}
-                    >
-                      30 วัน
-                    </button>
-                    <button
-                      onClick={() => {
-                        playDigitalSound('blip');
-                        setTimeframe('all');
-                      }}
-                      className={`px-2.5 py-1 rounded-[4px] text-xs font-medium transition-all ${
-                        timeframe === 'all'
-                          ? 'bg-[var(--accent-blue)] text-white font-medium'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-heading)]'
-                      } `}
-                    >
-                      ทั้งหมด
-                    </button>
-                  </div>
-
-                  {/* Refresh Button */}
                   <button
                     onClick={handleRefreshAnalytics}
                     disabled={isRefreshingStats}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/20 text-[var(--accent-blue)] border border-[var(--border-default)] text-xs font-medium transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--surface-alt)] hover:bg-[var(--accent-blue-hover)]/15 text-[var(--accent-blue)] border border-[var(--border-default)] text-xs font-medium transition-colors cursor-pointer"
                     title="รีเฟรชข้อมูลสถิติ"
                   >
                     <RefreshCw
-                      className={`w-3.5 h-3.5 ${isRefreshingStats ? 'animate-spin text-[var(--accent-blue)]' : ''} `}
+                      className={`w-3.5 h-3.5 ${isRefreshingStats ? 'animate-spin text-[var(--accent-blue)]' : ''}`}
                     />
                     <span>รีเฟรช</span>
                   </button>
 
-                  {/* Export CSV Button */}
                   <button
                     onClick={handleExportReport}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#16A34A] hover:bg-[#15803D] text-white font-medium text-xs transition-all active:scale-95"
-                    title="ส่งออกรายงานเป็นไฟล์ CSV"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#16A34A] hover:bg-[#15803D] text-white font-medium text-xs transition-all active:scale-95 cursor-pointer"
+                    title="ส่งออกรายงานข้อมูลจริงเป็นไฟล์ CSV"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>ส่งออกรายงาน CSV</span>
@@ -1676,448 +1674,356 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               </div>
 
-              {/* 4 Core KPI Summary Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {/* 1. Total Visitors */}
-                <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2 relative overflow-hidden group">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--text-body)]">
-                      ผู้เข้าชมเว็บไซต์รวม
-                    </span>
-                    <div className="w-8 h-8 rounded-[8px] bg-[var(--accent-blue)]/20 text-white flex items-center justify-center">
-                      <Users className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
-                      {analyticsData.totalVisitors.toLocaleString()}
-                    </span>
-                    <span className="text-xs text-[#15803D] dark:text-[#4ADE80] font-semibold flex items-center gap-0.5">
-                      <TrendingUp className="w-3 h-3" />
-                      +{analyticsData.visitorGrowthPct}%
-                    </span>
-                  </div>
-                  <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                    <span>วันนี้: +{analyticsData.todayVisitors.toLocaleString()} ครั้ง</span>
-                    <span className="text-[var(--accent-blue)]/80 font-mono">
-                      เฉลี่ย {analyticsData.avgEngagementTime}
-                    </span>
-                  </div>
-                </div>
+              {/* Real Firestore Computed Metrics */}
+              {(() => {
+                const totalAllItems =
+                  storiesList.length +
+                  data.knowledgeBase.length +
+                  data.publishedWorks.length +
+                  data.viralClips.length +
+                  data.incidentTimeline.length;
+                const mediaCounts = {
+                  video: data.publishedWorks.filter((w) => w.mediaType === 'video').length,
+                  photo: data.publishedWorks.filter((w) => w.mediaType === 'photo').length,
+                  infographic: data.publishedWorks.filter((w) => w.mediaType === 'infographic').length,
+                  report: data.publishedWorks.filter((w) => w.mediaType === 'report').length,
+                };
+                const otherMediaCount = Math.max(
+                  0,
+                  data.publishedWorks.length -
+                    (mediaCounts.video + mediaCounts.photo + mediaCounts.infographic + mediaCounts.report)
+                );
+                const worksTotalSafe = Math.max(1, data.publishedWorks.length);
 
-                {/* 2. Total Shares */}
-                <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2 relative overflow-hidden group">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--text-body)]">
-                      ยอดการแชร์ข่าวสารรวม
-                    </span>
-                    <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] flex items-center justify-center">
-                      <Share2 className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
-                      {analyticsData.totalShares.toLocaleString()}
-                    </span>
-                    <span className="text-xs text-[#15803D] dark:text-[#4ADE80] font-semibold flex items-center gap-0.5">
-                      <TrendingUp className="w-3 h-3" />
-                      +{analyticsData.shareGrowthPct}%
-                    </span>
-                  </div>
-                  <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                    <span>วันนี้: +{analyticsData.todayShares.toLocaleString()} ครั้ง</span>
-                    <span className="text-[#15803D] dark:text-[#4ADE80]/80 font-mono">LINE สูงสุด 45%</span>
-                  </div>
-                </div>
+                const monthlyMap = new Map<string, { monthKey: string; label: string; count: number }>();
+                for (const w of data.publishedWorks) {
+                  const info = workDateMap.get(w.id);
+                  if (!info || info.monthKey === 'unknown') continue;
+                  const shortLabel = info.monthLabel.replace(/(\d{4})$/, (y) => y.slice(2));
+                  const existing = monthlyMap.get(info.monthKey);
+                  if (existing) existing.count++;
+                  else monthlyMap.set(info.monthKey, { monthKey: info.monthKey, label: shortLabel, count: 1 });
+                }
+                const recentMonths = Array.from(monthlyMap.values())
+                  .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
+                  .slice(-8);
+                const maxMonthCount = Math.max(1, ...recentMonths.map((m) => m.count));
 
-                {/* 3. Total Content Items in System */}
-                <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2 relative overflow-hidden group">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--text-body)]">
-                      คลังข้อมูลและสื่อทั้งหมด
-                    </span>
-                    <div className="w-8 h-8 rounded-[8px] bg-[var(--accent-blue)]/20 text-white flex items-center justify-center">
-                      <Layers className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
-                      {storiesList.length +
-                        data.knowledgeBase.length +
-                        data.publishedWorks.length +
-                        data.viralClips.length +
-                        data.incidentTimeline.length}
-                    </span>
-                    <span className="text-[11px] text-[#B45309] dark:text-[#FBBF24] font-medium">รายการในระบบ</span>
-                  </div>
-                  <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                    <span>
-                      Hero: {storiesList.length} · สื่อ: {data.publishedWorks.length}
-                    </span>
-                    <span className="text-[#B45309] dark:text-[#FBBF24]/80">คลิป: {data.viralClips.length}</span>
-                  </div>
-                </div>
+                const latestRealWorks = [...data.publishedWorks]
+                  .sort((a, b) => (workDateMap.get(b.id)?.sortTimestamp || 0) - (workDateMap.get(a.id)?.sortTimestamp || 0))
+                  .slice(0, 10);
 
-                {/* 4. Cloud & AI System Status */}
-                <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2 relative overflow-hidden group">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--text-body)]">
-                      Cloud Firestore & AI สตง.
-                    </span>
-                    <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] text-[var(--accent-blue)] flex items-center justify-center">
-                      <Database className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
-                        <span className="text-xs font-medium text-[var(--text-heading)]">
-                          คลาวด์ออนไลน์ 24 ชม.
-                        </span>
+                const activeTickerCount = (tickerSettings.messages || []).filter((m) => m.active !== false).length;
+                const subscribersCount = (data.newsSubscribers || []).length;
+                const broadcastsCount = (data.newsBroadcasts || []).length;
+
+                return (
+                  <>
+                    {/* 4 Real KPI Summary Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {/* 1. Total Content Items in Firestore */}
+                      <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[var(--text-body)]">
+                            คลังข้อมูลและสื่อทั้งหมด
+                          </span>
+                          <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] text-[var(--accent-blue)] flex items-center justify-center border border-[var(--border-default)]">
+                            <Layers className="w-4 h-4" />
+                          </div>
+                        </div>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
+                            {totalAllItems.toLocaleString('th-TH')}
+                          </span>
+                          <span className="text-[11px] text-[#B45309] dark:text-[#FBBF24] font-medium">
+                            รายการจริงใน Firestore
+                          </span>
+                        </div>
+                        <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                          <span>Hero: {storiesList.length} · ไทม์ไลน์: {data.incidentTimeline.length}</span>
+                          <span>คลิป: {data.viralClips.length}</span>
+                        </div>
                       </div>
-                      <span className="text-xs text-[var(--text-secondary)] font-mono block mt-0.5">
-                        AI Grounding: {data.knowledgeBase.length} หมวดความรู้
-                      </span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] text-xs font-mono border border-[var(--border-default)]">
-                      ONLINE
-                    </span>
-                  </div>
-                  <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                    <span className="text-[#15803D] dark:text-[#4ADE80] flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3" />
-                      ความปลอดภัย 24/7
-                    </span>
-                    <button
-                      onClick={() => setActiveTab('chatbot')}
-                      className="text-[var(--accent-blue)] hover:underline text-[11px]"
-                    >
-                      ตั้งค่า AI →
-                    </button>
-                  </div>
-                </div>
-              </div>
 
-              {/* Two Column Section: Traffic Chart & Share Distribution */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Left 7 Cols: 7-Day Traffic & Share Interactive Chart */}
-                <div className="lg:col-span-7 p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
-                    <div>
-                      <h4 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
-                        <Activity className="w-4 h-4 text-[var(--accent-blue)]" />
-                        <span>แนวโน้มผู้เข้าชมและการแชร์ 7 วันล่าสุด (Traffic & Shares)</span>
-                      </h4>
-                      <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                        เปรียบเทียบสถิติผู้เข้าชมรายวัน (สีฟ้า) กับยอดการแชร์ข่าวสาร (สีเขียว)
-                      </p>
-                    </div>
-
-                    {/* Legend */}
-                    <div className="flex items-center gap-3 text-[11px]">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded bg-[var(--accent-blue)]" />
-                        <span className="text-[var(--text-body)]">ผู้เข้าชม (Visitors)</span>
+                      {/* 2. Media Library Real Count */}
+                      <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[var(--text-body)]">
+                            Media Library (คลังสื่อดิจิทัล)
+                          </span>
+                          <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] text-[#B45309] dark:text-[#FBBF24] flex items-center justify-center border border-[var(--border-default)]">
+                            <Film className="w-4 h-4" />
+                          </div>
+                        </div>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
+                            {data.publishedWorks.length.toLocaleString('th-TH')}
+                          </span>
+                          <span className="text-[11px] text-[var(--text-secondary)]">ชิ้นงาน</span>
+                        </div>
+                        <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                          <span>ภาพ: {mediaCounts.photo.toLocaleString()} · วิดีโอ: {mediaCounts.video.toLocaleString()}</span>
+                          <span>อินโฟฯ: {mediaCounts.infographic.toLocaleString()}</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded bg-[#16A34A]" />
-                        <span className="text-[var(--text-body)]">การแชร์ (Shares)</span>
+
+                      {/* 3. Real News Subscribers & Broadcasts */}
+                      <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[var(--text-body)]">
+                            ผู้ติดตามข่าวและแถบประกาศ
+                          </span>
+                          <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] flex items-center justify-center border border-[var(--border-default)]">
+                            <Users className="w-4 h-4" />
+                          </div>
+                        </div>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
+                            {subscribersCount.toLocaleString('th-TH')}
+                          </span>
+                          <span className="text-[11px] text-[var(--text-secondary)]">ผู้ติดตามจริง</span>
+                        </div>
+                        <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                          <span>ประวัติส่งข่าว: {broadcastsCount} ครั้ง</span>
+                          <span>Ticker เปิด: {activeTickerCount} ข้อความ</span>
+                        </div>
                       </div>
-                    </div>
-                  </div>
 
-                  {/* SVG Multi-Bar Visualization */}
-                  <div className="space-y-3 pt-2">
-                    <div className="grid grid-cols-7 gap-2 items-end h-44 px-2 pt-6 pb-2 bg-[var(--surface-alt)] rounded-[8px] border border-[var(--border-default)]">
-                      {analyticsData.dailyTrends.map((d, i) => {
-                        const maxVal = 3200;
-                        const visHeightPct = Math.min(100, Math.round((d.visitors / maxVal) * 100));
-                        const shareHeightPct = Math.min(100, Math.round(((d.shares * 3.5) / maxVal) * 100));
-
-                        return (
-                          <div
-                            key={i}
-                            className="flex flex-col items-center justify-end h-full group relative cursor-pointer"
-                          >
-                            {/* Hover Tooltip */}
-                            <div className="absolute -top-10 left-1/2 -translate-x-1/2 hidden group-hover:flex flex-col items-center bg-[#040e2b] border border-[var(--border-default)] px-2 py-1 rounded text-xs z-30 whitespace-nowrap pointer-events-none">
-                              <span className="text-[var(--text-heading)] font-medium">{d.label}</span>
-                              <span className="text-[var(--accent-blue)]">ผู้เข้าชม: {d.visitors.toLocaleString()}</span>
-                              <span className="text-[#15803D] dark:text-[#4ADE80]">แชร์: {d.shares.toLocaleString()}</span>
-                            </div>
-
-                            {/* Dual Bars Container */}
-                            <div className="w-full flex items-end justify-center gap-1 h-32">
-                              {/* Visitor Bar */}
-                              <div
-                                style={{ height: `${visHeightPct}%` }}
-                                className="w-2.5 sm:w-3.5 bg-[var(--accent-blue)] rounded-t transition-all group-hover:brightness-125"
+                      {/* 4. AI Chatbot & Database Status */}
+                      <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[var(--text-body)]">
+                            AI Chatbot &amp; ฐานความรู้
+                          </span>
+                          <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] text-[var(--accent-blue)] flex items-center justify-center border border-[var(--border-default)]">
+                            <Database className="w-4 h-4" />
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`w-2 h-2 rounded-full ${
+                                  chatbotSettings.enabled ? 'bg-[#16A34A]' : 'bg-[#DC2626]'
+                                }`}
                               />
-                              {/* Share Bar */}
-                              <div
-                                style={{ height: `${shareHeightPct}%` }}
-                                className="w-2.5 sm:w-3.5 bg-[#16A34A] hover:bg-[#15803D] rounded-t transition-all group-hover:brightness-125"
-                              />
+                              <span className="text-sm font-medium text-[var(--text-heading)]">
+                                {chatbotSettings.enabled ? 'เปิดใช้งานอยู่' : 'ปิดใช้งาน'}
+                              </span>
                             </div>
-
-                            {/* Date Label */}
-                            <span className="text-xs text-[var(--text-secondary)] font-mono mt-2 truncate w-full text-center">
-                              {d.label}
+                            <span className="text-xs text-[var(--text-secondary)] font-mono block mt-0.5">
+                              AI Training: {data.knowledgeBase.length} หัวข้อ
                             </span>
                           </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 pt-2 text-center text-xs">
-                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
-                        <span className="text-xs text-[var(--text-secondary)] block">อัตราการมีส่วนร่วม</span>
-                        <span className="text-sm font-medium text-[var(--text-heading)] font-mono">78.4%</span>
-                      </div>
-                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
-                        <span className="text-xs text-[var(--text-secondary)] block">ระยะเวลาในเว็บเฉลี่ย</span>
-                        <span className="text-sm font-medium text-[var(--accent-blue)] font-mono">
-                          {analyticsData.avgEngagementTime}
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
-                        <span className="text-xs text-[var(--text-secondary)] block">Bounce Rate</span>
-                        <span className="text-sm font-medium text-[var(--text-body)] font-mono">
-                          {analyticsData.bounceRatePct}%
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right 5 Cols: Share Platform Distribution & Devices */}
-                <div className="lg:col-span-5 p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
-                  <div className="border-b border-[var(--border-default)] pb-3">
-                    <h4 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
-                      <PieChart className="w-4 h-4 text-[#15803D] dark:text-[#4ADE80]" />
-                      <span>สัดส่วนช่องทางการแชร์ข่าว (Share Distribution)</span>
-                    </h4>
-                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                      แยกตามแอปพลิเคชันที่ประชาชนส่งต่อข้อมูล
-                    </p>
-                  </div>
-
-                  {/* Channel Bars */}
-                  <div className="space-y-3">
-                    {/* LINE */}
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-[#15803D] dark:text-[#4ADE80] flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-[#06c755]" />
-                          LINE Official & Groups
-                        </span>
-                        <span className="font-mono text-[var(--text-heading)]">
-                          {analyticsData.platformShares.line.toLocaleString()} ครั้ง (
-                          {Math.round((analyticsData.platformShares.line / analyticsData.totalShares) * 100)}%)
-                        </span>
-                      </div>
-                      <div className="w-full h-2 bg-[var(--surface-alt)] rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-[#06c755] rounded-full"
-                          style={{
-                            width: `${Math.round((analyticsData.platformShares.line / analyticsData.totalShares) * 100)}%`,
-                          }}
-                        />
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('chatbot')}
+                            className="text-[var(--accent-blue)] hover:underline text-xs font-medium cursor-pointer"
+                          >
+                            ตั้งค่า →
+                          </button>
+                        </div>
+                        <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                          <span>ยอดแชร์เครื่องนี้: {analyticsData.totalShares.toLocaleString()}</span>
+                          <span className="text-[#15803D] dark:text-[#4ADE80]">Firestore เชื่อมต่อแล้ว</span>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Facebook */}
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-[var(--accent-blue)] flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-[#1877f2]" />
-                          Facebook News Feed
-                        </span>
-                        <span className="font-mono text-[var(--text-heading)]">
-                          {analyticsData.platformShares.facebook.toLocaleString()} ครั้ง (
-                          {Math.round((analyticsData.platformShares.facebook / analyticsData.totalShares) * 100)}%)
-                        </span>
+                    {/* Two Column Real Charts: Monthly Publications & Media Type Breakdown */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                      {/* Left 7 Cols: Published Works by Month (Real Firestore publishDate) */}
+                      <div className="lg:col-span-7 p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
+                        <div className="border-b border-[var(--border-default)] pb-3">
+                          <h4 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                            <Activity className="w-4 h-4 text-[var(--accent-blue)]" />
+                            <span>จำนวนสื่อเผยแพร่จริงแยกตามเดือนล่าสุด (Media Library)</span>
+                          </h4>
+                          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                            คำนวณจากวันที่เผยแพร่ (publishDate) ของรายการจริงทั้ง {data.publishedWorks.length.toLocaleString('th-TH')} รายการใน Firestore
+                          </p>
+                        </div>
+
+                        {recentMonths.length === 0 ? (
+                          <div className="h-44 flex items-center justify-center text-xs text-[var(--text-secondary)]">
+                            ยังไม่มีข้อมูลวันที่เผยแพร่ในระบบ
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 items-end h-48 px-2 pt-6 pb-2 bg-[var(--surface-bg)] rounded-[8px] border border-[var(--border-default)]">
+                            {recentMonths.map((m) => {
+                              const heightPct = Math.max(6, Math.round((m.count / maxMonthCount) * 100));
+                              return (
+                                <div
+                                  key={m.monthKey}
+                                  className="flex flex-col items-center justify-end h-full group"
+                                  title={`${m.label}: ${m.count.toLocaleString('th-TH')} รายการ`}
+                                >
+                                  <span className="text-[11px] font-mono font-medium text-[var(--text-heading)] mb-1">
+                                    {m.count.toLocaleString('th-TH')}
+                                  </span>
+                                  <div className="w-full flex items-end justify-center flex-1">
+                                    <div
+                                      style={{ height: `${heightPct}%` }}
+                                      className="w-5 sm:w-6 bg-[var(--accent-blue)] rounded-t transition-all group-hover:brightness-110"
+                                    />
+                                  </div>
+                                  <span className="text-[10px] text-[var(--text-secondary)] mt-2 truncate w-full text-center">
+                                    {m.label}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                      <div className="w-full h-2 bg-[var(--surface-alt)] rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-[#1877f2] rounded-full"
-                          style={{
-                            width: `${Math.round((analyticsData.platformShares.facebook / analyticsData.totalShares) * 100)}%`,
-                          }}
-                        />
+
+                      {/* Right 5 Cols: Real Media Type Breakdown */}
+                      <div className="lg:col-span-5 p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
+                        <div className="border-b border-[var(--border-default)] pb-3">
+                          <h4 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                            <PieChart className="w-4 h-4 text-[#15803D] dark:text-[#4ADE80]" />
+                            <span>สัดส่วนประเภทสื่อจริงใน Media Library</span>
+                          </h4>
+                          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                            นับตรงจากฟิลด์ mediaType ของเอกสารใน Firestore
+                          </p>
+                        </div>
+
+                        <div className="space-y-3">
+                          {[
+                            { label: 'ภาพข่าว / กิจกรรม (photo)', count: mediaCounts.photo, color: 'bg-[#1877f2]' },
+                            { label: 'วิดีโอ / สารคดี (video)', count: mediaCounts.video, color: 'bg-[#DC2626]' },
+                            { label: 'อินโฟกราฟิก (infographic)', count: mediaCounts.infographic, color: 'bg-[#06c755]' },
+                            { label: 'รายงาน / เอกสาร (report)', count: mediaCounts.report, color: 'bg-[#D97706]' },
+                            ...(otherMediaCount > 0
+                              ? [{ label: 'อื่นๆ / ไม่ระบุประเภท', count: otherMediaCount, color: 'bg-slate-400' }]
+                              : []),
+                          ].map((row) => {
+                            const pct = Math.round((row.count / worksTotalSafe) * 100);
+                            return (
+                              <div key={row.label}>
+                                <div className="flex justify-between text-xs mb-1">
+                                  <span className="font-medium text-[var(--text-heading)]">{row.label}</span>
+                                  <span className="font-mono text-[var(--text-body)]">
+                                    {row.count.toLocaleString('th-TH')} ({pct}%)
+                                  </span>
+                                </div>
+                                <div className="w-full h-2 bg-[var(--surface-bg)] rounded-full overflow-hidden border border-[var(--border-default)]/50">
+                                  <div className={`h-full ${row.color} rounded-full`} style={{ width: `${pct}%` }} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="pt-3 border-t border-[var(--border-default)] text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                          หมายเหตุ: ระบบยังไม่ได้เชื่อมต่อตัวนับผู้เข้าชมข้ามเครื่อง (เช่น GA4 หรือ Cloudflare Web Analytics) จึงไม่แสดงยอดผู้เข้าชมหรือยอดแชร์จำลองเพื่อความถูกต้องของข้อมูล
+                        </div>
                       </div>
                     </div>
 
-                    {/* X (Twitter) */}
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-[var(--text-body)] flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-slate-400" />
-                          X (Twitter)
-                        </span>
-                        <span className="font-mono text-[var(--text-heading)]">
-                          {analyticsData.platformShares.twitter.toLocaleString()} ครั้ง (
-                          {Math.round((analyticsData.platformShares.twitter / analyticsData.totalShares) * 100)}%)
-                        </span>
-                      </div>
-                      <div className="w-full h-2 bg-[var(--surface-alt)] rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-slate-400 rounded-full"
-                          style={{
-                            width: `${Math.round((analyticsData.platformShares.twitter / analyticsData.totalShares) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Copy Link */}
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-[var(--accent-blue)] flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-[var(--accent-blue)]" />
-                          คัดลอกลิงก์ตรง (Direct Link)
-                        </span>
-                        <span className="font-mono text-[var(--text-heading)]">
-                          {analyticsData.platformShares.copy_link.toLocaleString()} ครั้ง (
-                          {Math.round((analyticsData.platformShares.copy_link / analyticsData.totalShares) * 100)}%)
-                        </span>
-                      </div>
-                      <div className="w-full h-2 bg-[var(--surface-alt)] rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-[var(--accent-blue)] rounded-full"
-                          style={{
-                            width: `${Math.round((analyticsData.platformShares.copy_link / analyticsData.totalShares) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Device breakdown & Peak hours */}
-                  <div className="pt-3 border-t border-[var(--border-default)] space-y-2">
-                    <span className="text-[11px] font-semibold text-[var(--text-body)] block">
-                      อุปกรณ์ที่ประชาชนเข้าใช้งาน (Device Types):
-                    </span>
-                    <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
-                        <Smartphone className="w-3.5 h-3.5 text-[var(--accent-blue)] mx-auto mb-0.5" />
-                        <span className="text-xs text-[var(--text-secondary)] block">สมาร์ตโฟน</span>
-                        <span className="font-medium text-[var(--text-heading)] font-mono">
-                          {analyticsData.deviceBreakdown.mobile}%
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
-                        <Laptop className="w-3.5 h-3.5 text-[var(--accent-blue)] mx-auto mb-0.5" />
-                        <span className="text-xs text-[var(--text-secondary)] block">คอมพิวเตอร์</span>
-                        <span className="font-medium text-[var(--text-heading)] font-mono">
-                          {analyticsData.deviceBreakdown.desktop}%
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)]">
-                        <Globe className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24] mx-auto mb-0.5" />
-                        <span className="text-xs text-[var(--text-secondary)] block">แท็บเล็ต</span>
-                        <span className="font-medium text-[var(--text-heading)] font-mono">
-                          {analyticsData.deviceBreakdown.tablet}%
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-xs text-[var(--text-secondary)] pt-1 flex items-center justify-between">
-                      <span>ช่วงเวลาใช้งานสูงสุด:</span>
-                      <span className="text-[var(--accent-blue)] font-mono font-semibold">
-                        09:00-11:30 น. & 13:30-15:30 น.
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Top Shared News & Media Content Table */}
-              <div className="p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
-                  <div>
-                    <h4 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-[#15803D] dark:text-[#4ADE80]" />
-                      <span>อันดับข่าวและสื่อที่ถูกแชร์มากที่สุด (Top Shared News & Media Content)</span>
-                    </h4>
-                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                      แสดงรายการข่าวที่มีประชาชนส่งต่อและมีปฏิสัมพันธ์สูงสุด พร้อมปุ่มทดสอบแชร์
-                    </p>
-                  </div>
-                  <span className="text-xs font-mono text-white bg-[var(--accent-blue)]/10 border border-[var(--border-default)] px-2 py-0.5 rounded">
-                    REALTIME TRACKING
-                  </span>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[11px] font-semibold">
-                        <th className="py-2.5 px-3">#</th>
-                        <th className="py-2.5 px-3">ชื่อข่าว / สื่อประชาสัมพันธ์</th>
-                        <th className="py-2.5 px-3">หมวดหมู่</th>
-                        <th className="py-2.5 px-3 text-center">ยอดชม (Views)</th>
-                        <th className="py-2.5 px-3 text-center">ยอดแชร์ (Shares)</th>
-                        <th className="py-2.5 px-3">กิจกรรมล่าสุด</th>
-                        <th className="py-2.5 px-3 text-right">การจัดการ</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-cyan-500/10">
-                      {analyticsData.topSharedItems.map((item, idx) => (
-                        <tr
-                          key={item.id}
-                          className="hover:bg-[var(--accent-blue-hover)]/5 transition-colors group"
+                    {/* Real Latest Published Works Table */}
+                    <div className="p-5 rounded-[8px] bg-[var(--surface-alt)] border border-[var(--border-default)] space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
+                        <div>
+                          <h4 className="text-sm font-medium text-[var(--text-heading)] flex items-center gap-2">
+                            <TrendingUp className="w-4 h-4 text-[#15803D] dark:text-[#4ADE80]" />
+                            <span>รายการสื่อเผยแพร่ล่าสุด 10 รายการ (จาก Firestore)</span>
+                          </h4>
+                          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                            เรียงตามวันที่เผยแพร่ล่าสุดจริงในฐานข้อมูล พร้อมปุ่มแชร์ต่อและแก้ไข
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('works')}
+                          className="text-xs font-medium text-[var(--accent-blue)] hover:underline cursor-pointer self-start sm:self-center"
                         >
-                          <td className="py-3 px-3 font-mono font-medium text-[var(--accent-blue)]">
-                            {idx === 0 ? '🥇 1' : idx === 1 ? '🥈 2' : idx === 2 ? '🥉 3' : `${idx + 1}`}
-                          </td>
-                          <td className="py-3 px-3 max-w-xs">
-                            <span className="font-semibold text-[var(--text-heading)] group-hover:text-[var(--accent-blue)] transition-colors line-clamp-1">
-                              {item.title}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 whitespace-nowrap">
-                            <span className="text-xs px-2 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--accent-blue)] border border-[var(--border-default)]">
-                              {item.category}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 text-center font-mono text-[var(--text-body)]">
-                            {item.views}
-                          </td>
-                          <td className="py-3 px-3 text-center">
-                            <span className="inline-flex items-center gap-1 font-mono font-medium text-[#15803D] dark:text-[#4ADE80] bg-[var(--surface-alt)] border border-[var(--border-default)] px-2 py-0.5 rounded">
-                              <Share2 className="w-3 h-3" />
-                              {item.shares.toLocaleString()}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 text-[11px] text-[var(--text-secondary)] whitespace-nowrap">
-                            {item.lastShared}
-                          </td>
-                          <td className="py-3 px-3 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                playDigitalSound('blip');
-                                setTestShareItem({
-                                  id: item.id,
-                                  title: item.title,
-                                  category: item.category,
-                                  linkUrl: typeof window !== 'undefined' ? `${window.location.origin}/#${item.id}` : '',
-                                });
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[var(--accent-blue)]/20 hover:bg-[var(--accent-blue-hover)]/30 text-white border border-[var(--border-default)] text-[11px] font-medium transition-colors cursor-pointer"
-                              title="ทดสอบแชร์ข่าวนี้"
-                            >
-                              <Share2 className="w-3 h-3 text-[var(--accent-blue)]" />
-                              <span>แชร์ต่อ</span>
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                          ดู Media Library ทั้งหมด ({data.publishedWorks.length.toLocaleString('th-TH')}) →
+                        </button>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[11px] font-semibold">
+                              <th className="py-2.5 px-3">#</th>
+                              <th className="py-2.5 px-3">ชื่อข่าว / สื่อประชาสัมพันธ์</th>
+                              <th className="py-2.5 px-3">ประเภท</th>
+                              <th className="py-2.5 px-3">วันที่เผยแพร่</th>
+                              <th className="py-2.5 px-3 text-right">การจัดการ</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--border-default)]/50">
+                            {latestRealWorks.length === 0 ? (
+                              <tr>
+                                <td colSpan={5} className="py-6 text-center text-[var(--text-secondary)]">
+                                  ยังไม่มีรายการสื่อในฐานข้อมูล
+                                </td>
+                              </tr>
+                            ) : (
+                              latestRealWorks.map((item, idx) => (
+                                <tr
+                                  key={item.id}
+                                  className="hover:bg-[var(--surface-bg)] transition-colors"
+                                >
+                                  <td className="py-3 px-3 font-mono font-medium text-[var(--accent-blue)]">
+                                    {idx + 1}
+                                  </td>
+                                  <td className="py-3 px-3 max-w-md">
+                                    <span className="font-medium text-[var(--text-heading)] line-clamp-1">
+                                      {item.title}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-3 whitespace-nowrap text-[var(--text-body)]">
+                                    {item.category || item.mediaType || '-'}
+                                  </td>
+                                  <td className="py-3 px-3 text-[11px] text-[var(--text-secondary)] whitespace-nowrap font-mono">
+                                    {workDateMap.get(item.id)?.formattedDate || item.publishDate || '-'}
+                                  </td>
+                                  <td className="py-3 px-3 text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          playDigitalSound('blip');
+                                          setTestShareItem({
+                                            id: item.id,
+                                            title: item.title,
+                                            category: item.category,
+                                            linkUrl: item.linkUrl || '',
+                                          });
+                                        }}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[var(--surface-bg)] hover:bg-[var(--accent-blue-hover)]/15 text-[var(--accent-blue)] border border-[var(--border-default)] text-[11px] font-medium transition-colors cursor-pointer"
+                                        title="แชร์รายการนี้"
+                                      >
+                                        <Share2 className="w-3 h-3" />
+                                        <span>แชร์</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingWork(item);
+                                          setActiveTab('works');
+                                        }}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[var(--surface-bg)] hover:bg-[var(--accent-blue-hover)]/15 text-[var(--text-heading)] border border-[var(--border-default)] text-[11px] font-medium transition-colors cursor-pointer"
+                                        title="แก้ไขรายการนี้"
+                                      >
+                                        <Edit2 className="w-3 h-3" />
+                                        <span>แก้ไข</span>
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
 
               {/* Central Quick Jump Hub */}
               <div className="p-5 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-3">
@@ -2759,26 +2665,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {filteredSortedWorks.length > 0 && (() => {
                     const allVisibleSelected =
                       filteredSortedWorks.length > 0 &&
-                      filteredSortedWorks.every((w) => selectedWorkIds.includes(w.id));
+                      filteredSortedWorks.every((w) => selectedWorkIdSet.has(w.id));
                     return (
                       <button
                         type="button"
                         onClick={handleToggleSelectAllWorks}
                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold border transition-colors cursor-pointer ${
                           allVisibleSelected
-                            ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white'
-                            : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-body)] hover:border-[var(--border-default)] hover:text-[var(--text-heading)]'
+                            ? 'bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white'
+                            : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-body)] hover:border-[var(--accent-blue)] hover:text-[var(--text-heading)]'
                         } `}
                       >
                         {allVisibleSelected ? (
-                          <CheckSquare className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
+                          <CheckSquare className="w-3.5 h-3.5 text-white" />
                         ) : (
                           <Square className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
                         )}
                         <span>
                           {allVisibleSelected
                             ? 'ยกเลิกเลือกที่แสดง'
-                            : `เลือกทั้งหมด (${filteredSortedWorks.length})`}
+                            : `เลือกทั้งหมด (${filteredSortedWorks.length.toLocaleString('th-TH')})`}
                         </span>
                       </button>
                     );
@@ -2991,220 +2897,317 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       setWorkSearchQuery('');
                       setWorkMonthFilter('all');
                     }}
-                    className="px-3 py-1.5 rounded-[4px] bg-[var(--accent-blue)]/20 hover:bg-[var(--accent-blue-hover)]/30 border border-[var(--border-default)] text-white font-semibold cursor-pointer"
+                    className="px-3 py-1.5 rounded-[4px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white font-semibold cursor-pointer"
                   >
                     แสดงทุกรายการและทุกเดือน
                   </button>
                 </div>
-              ) : (
-                <div className="space-y-5">
-                  {(workGroupByMonth
-                    ? groupedWorksByMonth
-                    : [
-                        {
-                          monthKey: 'flat-all',
-                          monthLabel: '',
-                          items: filteredSortedWorks,
-                        },
-                      ]
-                  ).map((group) => {
-                    const isCollapsed = workGroupByMonth && Boolean(collapsedWorkMonths[group.monthKey]);
-                    const selectedInGroupCount = group.items.filter((w) =>
-                      selectedWorkIds.includes(w.id)
-                    ).length;
-                    const allInGroupSelected =
-                      group.items.length > 0 && selectedInGroupCount === group.items.length;
+              ) : (() => {
+                const isFilteringWorks =
+                  workMonthFilter !== 'all' || deferredWorkSearchQuery.trim() !== '';
+                const displayGroups = workGroupByMonth
+                  ? groupedWorksByMonth
+                  : [
+                      {
+                        monthKey: 'flat-all',
+                        monthLabel: '',
+                        items: filteredSortedWorks,
+                      },
+                    ];
 
-                    return (
-                      <div key={group.monthKey} className="space-y-3">
-                        {workGroupByMonth && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)]">
+                const isGroupExpanded = (monthKey: string, idx: number) => {
+                  if (!workGroupByMonth) return true;
+                  if (Object.prototype.hasOwnProperty.call(expandedWorkMonths, monthKey)) {
+                    return expandedWorkMonths[monthKey];
+                  }
+                  return isFilteringWorks || idx === 0;
+                };
+
+                const expandedCount = workGroupByMonth
+                  ? displayGroups.reduce(
+                      (acc, g, idx) => acc + (isGroupExpanded(g.monthKey, idx) ? 1 : 0),
+                      0
+                    )
+                  : 1;
+
+                return (
+                  <div className="space-y-4">
+                    {workGroupByMonth && displayGroups.length > 1 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-[6px] bg-[var(--surface-alt)] border border-[var(--border-default)] text-xs text-[var(--text-secondary)]">
+                        <span>
+                          แสดง {displayGroups.length} เดือน ({filteredSortedWorks.length.toLocaleString('th-TH')} รายการ) · เปิดเฉพาะเดือนล่าสุดและทีละ 24 การ์ดเพื่อความเร็ว
+                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {expandedCount > 1 && (
                             <button
                               type="button"
-                              onClick={() =>
-                                setCollapsedWorkMonths((prev) => ({
-                                  ...prev,
-                                  [group.monthKey]: !prev[group.monthKey],
-                                }))
-                              }
-                              className="flex items-center gap-2 text-left cursor-pointer group"
+                              onClick={() => {
+                                const collapsed: Record<string, boolean> = {};
+                                displayGroups.forEach((g) => {
+                                  collapsed[g.monthKey] = false;
+                                });
+                                setExpandedWorkMonths(collapsed);
+                              }}
+                              className="px-2.5 py-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-bg)] hover:border-[var(--accent-blue)] text-[var(--text-heading)] font-medium transition-colors cursor-pointer"
                             >
-                              {isCollapsed ? (
-                                <ChevronRight className="w-4 h-4 text-[var(--accent-blue)] group-hover:translate-x-0.5 transition-transform" />
-                              ) : (
-                                <ChevronDown className="w-4 h-4 text-[var(--accent-blue)]" />
-                              )}
-                              <Calendar className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24]" />
-                              <span className="text-xs sm:text-sm font-medium text-[var(--text-heading)]">
-                                {group.monthLabel}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-md bg-[var(--accent-blue)]/15 border border-[var(--border-default)] text-[11px] font-semibold text-white">
-                                {group.items.length} รายการ
-                              </span>
-                              {selectedInGroupCount > 0 && (
-                                <span className="px-2 py-0.5 rounded-md bg-[var(--accent-blue)]/20 border border-[var(--border-default)] text-[11px] font-semibold text-white">
-                                  เลือกแล้ว {selectedInGroupCount}
-                                </span>
-                              )}
+                              ย่อทั้งหมด
                             </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setExpandedWorkMonths({})}
+                            className="px-2.5 py-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-bg)] hover:border-[var(--accent-blue)] text-[var(--accent-blue)] font-medium transition-colors cursor-pointer"
+                          >
+                            เปิดเฉพาะเดือนล่าสุด
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleSelectMonthWorks(group.items)}
-                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-semibold border transition-colors cursor-pointer ${
-                                  allInGroupSelected
-                                    ? 'bg-[var(--accent-blue)]/20 border-[var(--border-default)] text-white'
-                                    : 'bg-[#030b1f] border-[var(--border-default)] text-[var(--text-body)] hover:text-[var(--text-heading)] hover:border-[var(--border-default)]'
-                                } `}
-                              >
-                                {allInGroupSelected ? (
-                                  <CheckSquare className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />
-                                ) : (
-                                  <Square className="w-3 h-3 text-[var(--accent-blue)]" />
-                                )}
-                                <span>
-                                  {allInGroupSelected ? 'ยกเลิกทั้งเดือนนี้' : 'เลือกทั้งเดือนนี้'}
-                                </span>
-                              </button>
-                            </div>
-                          </div>
-                        )}
+                    <div className="space-y-5">
+                      {displayGroups.map((group, groupIdx) => {
+                        const isExpanded = isGroupExpanded(group.monthKey, groupIdx);
+                        const isCollapsed = !isExpanded;
+                        const visibleLimit =
+                          workVisibleCounts[group.monthKey] ?? INITIAL_WORKS_PAGE_SIZE;
+                        const visibleItems = isExpanded
+                          ? group.items.slice(0, visibleLimit)
+                          : [];
+                        const remainingCount = Math.max(0, group.items.length - visibleItems.length);
+                        const selectedInGroupCount = group.items.reduce(
+                          (count, w) => count + (selectedWorkIdSet.has(w.id) ? 1 : 0),
+                          0
+                        );
+                        const allInGroupSelected =
+                          group.items.length > 0 && selectedInGroupCount === group.items.length;
 
-                        {!isCollapsed && (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {group.items.map((work) => {
-                              const isSelected = selectedWorkIds.includes(work.id);
-                              const dateInfo = workDateMap.get(work.id) || parseWorkDateInfo(work);
-                              const typeMeta = getMediaTypeLabel(work.mediaType);
-                              return (
-                                <div
-                                  key={work.id}
-                                  onClick={() => {
-                                    playDigitalSound('click');
-                                    setPreviewWork(work);
-                                  }}
-                                  className={`group/card p-3 rounded-[8px] border transition-all flex gap-3.5 cursor-pointer ${
-                                    isSelected
-                                      ? 'bg-[var(--accent-blue)]/10 border-[var(--border-default)]'
-                                      : 'bg-[var(--surface-alt)] border-[var(--border-default)] hover:border-[var(--border-default)] hover:bg-[var(--surface-alt)]'
-                                  } `}
-                                  title="คลิกเพื่อดูรายละเอียดหรือคลิปวิดีโอ"
+                        return (
+                          <div key={group.monthKey} className="space-y-3">
+                            {workGroupByMonth && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)]">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedWorkMonths((prev) => ({
+                                      ...prev,
+                                      [group.monthKey]: !isExpanded,
+                                    }))
+                                  }
+                                  className="flex items-center gap-2 text-left cursor-pointer group"
                                 >
-                                  {/* Multi-select Checkbox (Dedicated for Bulk Delete Selection) */}
-                                  <div className="flex items-start pt-1 shrink-0">
+                                  {isCollapsed ? (
+                                    <ChevronRight className="w-4 h-4 text-[var(--accent-blue)] group-hover:translate-x-0.5 transition-transform" />
+                                  ) : (
+                                    <ChevronDown className="w-4 h-4 text-[var(--accent-blue)]" />
+                                  )}
+                                  <Calendar className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24]" />
+                                  <span className="text-xs sm:text-sm font-medium text-[var(--text-heading)]">
+                                    {group.monthLabel}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-md bg-[var(--accent-blue)]/10 border border-[var(--accent-blue)]/25 text-[11px] font-semibold text-[var(--accent-blue)] tabular-nums">
+                                    {group.items.length.toLocaleString('th-TH')} รายการ
+                                  </span>
+                                  {selectedInGroupCount > 0 && (
+                                    <span className="px-2 py-0.5 rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-[11px] font-semibold text-[#B45309] dark:text-[#FBBF24] tabular-nums">
+                                      เลือกแล้ว {selectedInGroupCount.toLocaleString('th-TH')}
+                                    </span>
+                                  )}
+                                </button>
+
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleSelectMonthWorks(group.items)}
+                                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                      allInGroupSelected
+                                        ? 'bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white'
+                                        : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-[var(--text-heading)] hover:border-[var(--accent-blue)]'
+                                    } `}
+                                  >
+                                    {allInGroupSelected ? (
+                                      <CheckSquare className="w-3 h-3 text-white" />
+                                    ) : (
+                                      <Square className="w-3 h-3 text-[var(--accent-blue)]" />
+                                    )}
+                                    <span>
+                                      {allInGroupSelected ? 'ยกเลิกทั้งเดือนนี้' : 'เลือกทั้งเดือนนี้'}
+                                    </span>
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {!isCollapsed && (
+                              <>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                  {visibleItems.map((work) => {
+                                    const isSelected = selectedWorkIdSet.has(work.id);
+                                    const dateInfo = workDateMap.get(work.id) || parseWorkDateInfo(work);
+                                    const typeMeta = getMediaTypeLabel(work.mediaType);
+                                    return (
+                                      <div
+                                        key={work.id}
+                                        onClick={() => {
+                                          playDigitalSound('click');
+                                          setPreviewWork(work);
+                                        }}
+                                        className={`group/card p-3 rounded-[8px] border transition-colors flex gap-3.5 cursor-pointer ${
+                                          isSelected
+                                            ? 'bg-[var(--accent-blue)]/10 border-[var(--accent-blue)]/50'
+                                            : 'bg-[var(--surface-alt)] border-[var(--border-default)] hover:border-[var(--accent-blue)]/40'
+                                        } `}
+                                        title="คลิกเพื่อดูรายละเอียดหรือคลิปวิดีโอ"
+                                      >
+                                        {/* Multi-select Checkbox (Dedicated for Bulk Delete Selection) */}
+                                        <div className="flex items-start pt-1 shrink-0">
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              toggleWorkSelection(work.id);
+                                            }}
+                                            aria-label={isSelected ? `ยกเลิกเลือก ${work.title}` : `เลือก ${work.title}`}
+                                            title="เลือกเพื่อลบรายการ"
+                                            className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+                                              isSelected
+                                                ? 'bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white'
+                                                : 'bg-[var(--surface-bg)] border-[var(--border-default)] text-transparent hover:border-[var(--accent-blue)]'
+                                            } `}
+                                          >
+                                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                          </button>
+                                        </div>
+
+                                        <div className="relative w-24 sm:w-28 h-24 shrink-0 rounded-[4px] overflow-hidden border border-[var(--border-default)] bg-[var(--surface-bg)]">
+                                          <img
+                                            src={work.imageUrl}
+                                            alt={work.title}
+                                            loading="lazy"
+                                            decoding="async"
+                                            className="w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-300"
+                                            onError={(e) => {
+                                              const target = e.target as HTMLImageElement;
+                                              target.onerror = null;
+                                              target.src = '/assets/images/sai_audit_hero_1791689796943.jpg';
+                                            }}
+                                          />
+                                          {(work.mediaType === 'video' || Boolean(getAdminYouTubeEmbedUrl(work.videoUrl || work.linkUrl))) && (
+                                            <span className="absolute inset-0 flex items-center justify-center bg-black/35 group-hover/card:bg-black/20 transition-colors">
+                                              <span className="w-8 h-8 rounded-full bg-black/55 text-white flex items-center justify-center">
+                                                <Play className="w-3.5 h-3.5 fill-white translate-x-0.5" />
+                                              </span>
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        <div className="flex-1 min-w-0 flex flex-col justify-between">
+                                          <div>
+                                            <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--accent-blue)] mb-1">
+                                              <span className="truncate">{work.category}</span>
+                                              <span className="text-[var(--text-body)] shrink-0 font-mono text-xs">
+                                                {dateInfo.formattedDate}
+                                              </span>
+                                            </div>
+                                            <h4 className="text-xs font-semibold text-[var(--text-heading)] line-clamp-1 group-hover/card:text-[var(--accent-blue)] transition-colors">
+                                              {work.title}
+                                            </h4>
+                                            <p className="text-xs text-[var(--text-body)] line-clamp-2 mt-1">
+                                              {work.description}
+                                            </p>
+                                          </div>
+                                          <div className="flex items-center justify-between pt-2 border-t border-[var(--border-default)] mt-1.5 gap-2">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                              <span className={`px-1.5 py-0.5 rounded border text-xs font-medium truncate ${typeMeta.badgeClass} `}>
+                                                {typeMeta.label}
+                                              </span>
+                                            </div>
+                                            <div className="flex items-center gap-1 shrink-0">
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  playDigitalSound('click');
+                                                  setPreviewWork(work);
+                                                }}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--accent-blue)]/10 hover:bg-[var(--accent-blue)] border border-[var(--accent-blue)]/30 text-xs font-semibold text-[var(--accent-blue)] hover:text-white transition-colors cursor-pointer"
+                                                title="คลิกดูคลิปหรือรายละเอียดงาน"
+                                              >
+                                                <Eye className="w-3 h-3" />
+                                                <span>ดูงาน</span>
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  setEditingWork(work);
+                                                }}
+                                                className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-heading)] cursor-pointer"
+                                                title="แก้ไข"
+                                              >
+                                                <Edit2 className="w-3.5 h-3.5" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleDeleteWork(work.id);
+                                                }}
+                                                className="p-1 text-[#DC2626] dark:text-[#F87171] hover:opacity-80 cursor-pointer"
+                                                title="ลบรายการนี้"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+
+                                {remainingCount > 0 && (
+                                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                                     <button
                                       type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        toggleWorkSelection(work.id);
+                                      onClick={() => {
+                                        playDigitalSound('blip');
+                                        setWorkVisibleCounts((prev) => ({
+                                          ...prev,
+                                          [group.monthKey]:
+                                            (prev[group.monthKey] ?? INITIAL_WORKS_PAGE_SIZE) +
+                                            WORKS_PAGE_STEP,
+                                        }));
                                       }}
-                                      aria-label={isSelected ? `ยกเลิกเลือก ${work.title}` : `เลือก ${work.title}`}
-                                      title="เลือกเพื่อลบรายการ"
-                                      className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all cursor-pointer ${
-                                        isSelected
-                                          ? 'bg-[var(--accent-blue)] border-[var(--border-default)] text-white'
-                                          : 'bg-[var(--surface-alt)] border-[var(--border-default)] text-transparent hover:border-[var(--border-default)]'
-                                      } `}
+                                      className="px-4 py-2 rounded-[6px] bg-[var(--accent-blue)] hover:bg-[var(--accent-blue-hover)] text-white text-xs font-semibold transition-colors cursor-pointer tabular-nums"
                                     >
-                                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                      แสดงเพิ่มอีก {Math.min(WORKS_PAGE_STEP, remainingCount).toLocaleString('th-TH')} รายการ (แสดงแล้ว {visibleItems.length.toLocaleString('th-TH')} / {group.items.length.toLocaleString('th-TH')})
                                     </button>
-                                  </div>
-
-                                  <div className="relative w-24 sm:w-28 h-24 shrink-0 rounded-[4px] overflow-hidden border border-[var(--border-default)] bg-[var(--surface-alt)]">
-                                    <img
-                                      src={work.imageUrl}
-                                      alt={work.title}
-                                      loading="lazy"
-                                      className="w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-300"
-                                      onError={(e) => {
-                                        const target = e.target as HTMLImageElement;
-                                        target.onerror = null;
-                                        target.src = '/assets/images/sai_audit_hero_1791689796943.jpg';
-                                      }}
-                                    />
-                                    {(work.mediaType === 'video' || Boolean(getAdminYouTubeEmbedUrl(work.videoUrl || work.linkUrl))) && (
-                                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 group-hover/card:bg-black/20 transition-colors">
-                                        <span className="w-8 h-8 rounded-full bg-[var(--surface-alt)] text-white flex items-center justify-center">
-                                          <Play className="w-3.5 h-3.5 fill-white translate-x-0.5" />
-                                        </span>
-                                      </span>
+                                    {remainingCount <= 150 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          playDigitalSound('blip');
+                                          setWorkVisibleCounts((prev) => ({
+                                            ...prev,
+                                            [group.monthKey]: group.items.length,
+                                          }));
+                                        }}
+                                        className="px-3.5 py-2 rounded-[6px] bg-[var(--surface-alt)] hover:border-[var(--accent-blue)] border border-[var(--border-default)] text-[var(--text-heading)] text-xs font-medium transition-colors cursor-pointer tabular-nums"
+                                      >
+                                        แสดงทั้งหมด ({group.items.length.toLocaleString('th-TH')})
+                                      </button>
                                     )}
                                   </div>
-
-                                  <div className="flex-1 min-w-0 flex flex-col justify-between">
-                                    <div>
-                                      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--accent-blue)] mb-1">
-                                        <span className="truncate">{work.category}</span>
-                                        <span className="text-[var(--text-body)] shrink-0 font-mono text-xs">
-                                          {dateInfo.formattedDate}
-                                        </span>
-                                      </div>
-                                      <h4 className="text-xs font-semibold text-[var(--text-heading)] line-clamp-1 group-hover/card:text-[var(--accent-blue)] transition-colors">
-                                        {work.title}
-                                      </h4>
-                                      <p className="text-xs text-[var(--text-body)] line-clamp-2 mt-1">
-                                        {work.description}
-                                      </p>
-                                    </div>
-                                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-default)] mt-1.5 gap-2">
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <span className={`px-1.5 py-0.5 rounded border text-xs font-medium truncate ${typeMeta.badgeClass} `}>
-                                          {typeMeta.label}
-                                        </span>
-                                        <span className="text-xs text-[var(--text-secondary)] shrink-0 hidden sm:inline">
-                                          เข้าชม {work.views}
-                                        </span>
-                                      </div>
-                                      <div className="flex items-center gap-1 shrink-0">
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            playDigitalSound('click');
-                                            setPreviewWork(work);
-                                          }}
-                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--accent-blue)]/15 hover:bg-[var(--accent-blue-hover)]/30 border border-[var(--border-default)] text-xs font-semibold text-white cursor-pointer"
-                                          title="คลิกดูคลิปหรือรายละเอียดงาน"
-                                        >
-                                          <Eye className="w-3 h-3" />
-                                          <span>ดูงาน</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setEditingWork(work);
-                                          }}
-                                          className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-heading)] cursor-pointer"
-                                          title="แก้ไข"
-                                        >
-                                          <Edit2 className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleDeleteWork(work.id);
-                                          }}
-                                          className="p-1 text-[#DC2626] dark:text-[#F87171] hover:text-[#DC2626] dark:text-[#F87171] cursor-pointer"
-                                          title="ลบรายการนี้"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
+                                )}
+                              </>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

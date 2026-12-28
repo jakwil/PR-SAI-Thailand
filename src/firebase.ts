@@ -77,6 +77,17 @@ export function isPasscodeExemptAdminEmail(email?: string | null): boolean {
   return (PASSCODE_EXEMPT_ADMIN_EMAILS as readonly string[]).includes(normalized);
 }
 
+export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
+  const user = auth.currentUser;
+  if (!user) return {};
+  try {
+    const token = await user.getIdToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function signInAdminWithGoogle(hintEmail?: string): Promise<User> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({
@@ -635,7 +646,7 @@ function getCachedAppDataMeta(): PublicCacheMeta | null {
   }
 }
 
-function looksLikeDefaultSeedWorks(works?: PublishedWork[]): boolean {
+export function looksLikeDefaultSeedWorks(works?: PublishedWork[]): boolean {
   if (!Array.isArray(works) || works.length === 0) return false;
   if (works.length > 30) return false;
   const seedLikeCount = works.filter((w) => /^work-(v-reel|video-|cinema-|info-|photo-)/.test(w.id || '')).length;
@@ -1543,11 +1554,241 @@ export async function fetchLatestPublicAppData(): Promise<Partial<AppData>> {
   return res.data;
 }
 
+export interface AdminAppFetchResult {
+  data: Partial<AppData>;
+  complete: boolean;
+  quotaExceeded: boolean;
+  error: string | null;
+  revision?: string;
+  remoteWorksCount?: number | null;
+  worksCounts?: PublishedWorksCounts | null;
+}
+
+// Reliable full Firestore REST loader for Admin Console (loads ALL 5 collections + settings via POST :runQuery)
+// Avoids Safari/iframe WebChannel onSnapshot stalls and never falls back to mockup data.
+export async function fetchFullAdminAppData(options?: {
+  forceRefresh?: boolean;
+  onWorksProgress?: (works: PublishedWork[], done: boolean) => void;
+  onPartial?: (partial: Partial<AppData>) => void;
+}): Promise<AdminAppFetchResult> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId =
+    controller && typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), 60000)
+      : null;
+
+  try {
+    const signal = controller?.signal;
+
+    // 1. Check 1-doc revision sentinel FIRST (and fail fast on 429 without firing 8 more queries)
+    let remoteRevision = '';
+    try {
+      const versionDoc = await fetchDocViaRest<{ updatedAt?: string }>('settings/mockup_version', signal);
+      remoteRevision = versionDoc.data?.updatedAt || '';
+    } catch (err) {
+      if (isFirestoreQuotaError(err)) {
+        return {
+          data: {},
+          complete: false,
+          quotaExceeded: true,
+          error: err instanceof Error ? err.message : 'Firestore quota exceeded (429)',
+        };
+      }
+    }
+
+    // 2. If IndexedDB already holds a complete real snapshot at the exact same revision, reuse it (1 read total!)
+    if (!options?.forceRefresh && remoteRevision && typeof window !== 'undefined') {
+      const idbRecord = await readPublicCacheFromIdb();
+      const meta = idbRecord?.meta || getCachedAppDataMeta();
+      const cached = idbRecord?.data;
+      const hasAdminCollections =
+        Array.isArray(cached?.heroStories) &&
+        Array.isArray(cached?.knowledgeBase) &&
+        Array.isArray(cached?.viralClips) &&
+        Array.isArray(cached?.incidentTimeline);
+      if (
+        meta?.complete &&
+        meta.revision === remoteRevision &&
+        cached &&
+        hasAdminCollections &&
+        Array.isArray(cached.publishedWorks) &&
+        cached.publishedWorks.length > 0 &&
+        !looksLikeDefaultSeedWorks(cached.publishedWorks)
+      ) {
+        options?.onPartial?.(cached);
+        options?.onWorksProgress?.(cached.publishedWorks, true);
+        return {
+          data: cached,
+          complete: true,
+          quotaExceeded: false,
+          error: null,
+          revision: remoteRevision,
+          remoteWorksCount: meta.counts?.total ?? cached.publishedWorks.length,
+          worksCounts: meta.counts ?? null,
+        };
+      }
+    }
+
+    const [
+      countsRes,
+      storiesRes,
+      kbRes,
+      clipsRes,
+      timelineRes,
+      musicRes,
+      chatbotRes,
+      tickerRes,
+    ] = await Promise.allSettled([
+      fetchPublishedWorksCountsViaRest(signal),
+      fetchCollectionViaRest<HeroStory>('heroStories', signal),
+      fetchCollectionViaRest<KnowledgeItem>('knowledgeBase', signal),
+      fetchCollectionViaRest<ViralClip>('viralClips', signal),
+      fetchCollectionViaRest<IncidentMilestone>('incidentTimeline', signal),
+      fetchDocViaRest<MusicSettings>('settings/music', signal),
+      fetchDocViaRest<ChatbotSettings>('settings/chatbot', signal),
+      fetchDocViaRest<MarqueeTickerSettings>('settings/marqueeTicker', signal),
+    ]);
+
+    const partial: Partial<AppData> = {};
+    let quotaExceeded = false;
+    const errors: string[] = [];
+
+    const checkRejected = (res: PromiseSettledResult<unknown>, label: string) => {
+      if (res.status === 'rejected') {
+        if (isFirestoreQuotaError(res.reason)) {
+          quotaExceeded = true;
+        }
+        errors.push(`${label}: ${res.reason instanceof Error ? res.reason.message : String(res.reason)}`);
+      }
+    };
+
+    checkRejected(countsRes, 'counts');
+    checkRejected(storiesRes, 'heroStories');
+    checkRejected(kbRes, 'knowledgeBase');
+    checkRejected(clipsRes, 'viralClips');
+    checkRejected(timelineRes, 'incidentTimeline');
+    checkRejected(musicRes, 'settings/music');
+    checkRejected(chatbotRes, 'settings/chatbot');
+    checkRejected(tickerRes, 'settings/marqueeTicker');
+
+    const worksCounts = countsRes.status === 'fulfilled' ? countsRes.value : null;
+    const remoteWorksCount = worksCounts?.total ?? null;
+
+    if (storiesRes.status === 'fulfilled') {
+      const list = [...storiesRes.value.items].sort((a, b) => (a.order || 0) - (b.order || 0));
+      partial.heroStories = list.slice(0, 10);
+    }
+    if (kbRes.status === 'fulfilled') {
+      partial.knowledgeBase = kbRes.value.items;
+    }
+    if (clipsRes.status === 'fulfilled') {
+      partial.viralClips = clipsRes.value.items;
+    }
+    if (timelineRes.status === 'fulfilled') {
+      partial.incidentTimeline = timelineRes.value.items;
+    }
+    if (musicRes.status === 'fulfilled' && musicRes.value.exists && musicRes.value.data) {
+      partial.musicSettings = musicRes.value.data;
+    }
+    if (chatbotRes.status === 'fulfilled' && chatbotRes.value.exists && chatbotRes.value.data) {
+      partial.chatbotSettings = chatbotRes.value.data;
+    }
+    if (tickerRes.status === 'fulfilled') {
+      partial.marqueeTicker =
+        tickerRes.value.exists && tickerRes.value.data
+          ? tickerRes.value.data
+          : defaultMarqueeTicker;
+    }
+
+    if (Object.keys(partial).length > 0) {
+      options?.onPartial?.(partial);
+    }
+
+    // Fetch ALL publishedWorks via paginated POST :runQuery (skip if already hit 429)
+    let worksComplete = false;
+    if (!quotaExceeded) {
+      try {
+        const worksRes = await fetchCollectionViaRest<PublishedWork>('publishedWorks', signal, {
+          pageSize: 300,
+          direction: 'DESCENDING',
+          paceMs: 80,
+          onProgress: (items, done) => {
+            options?.onWorksProgress?.(items, done);
+          },
+        });
+        partial.publishedWorks = worksRes.items;
+        if (worksRes.quotaExceeded) quotaExceeded = true;
+        worksComplete =
+          !worksRes.partial &&
+          !worksRes.quotaExceeded &&
+          (remoteWorksCount === null || worksRes.items.length >= remoteWorksCount);
+      } catch (err) {
+        if (isFirestoreQuotaError(err)) quotaExceeded = true;
+        errors.push(`publishedWorks: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    const loadedAnyCollection =
+      Array.isArray(partial.heroStories) ||
+      Array.isArray(partial.knowledgeBase) ||
+      Array.isArray(partial.publishedWorks) ||
+      Array.isArray(partial.viralClips) ||
+      Array.isArray(partial.incidentTimeline);
+
+    if (loadedAnyCollection && Array.isArray(partial.publishedWorks) && !looksLikeDefaultSeedWorks(partial.publishedWorks)) {
+      saveCachedAppDataSnapshot(
+        partial,
+        worksComplete ? remoteRevision || new Date().toISOString() : undefined,
+        {
+          complete: worksComplete,
+          coverReady: partial.publishedWorks.length > 0,
+          counts: worksCounts,
+        }
+      );
+    }
+
+    return {
+      data: partial,
+      complete: worksComplete && loadedAnyCollection,
+      quotaExceeded,
+      error: loadedAnyCollection
+        ? null
+        : errors[0] || 'ไม่สามารถโหลดข้อมูลจริงจากฐานข้อมูล Firestore ได้',
+      revision: remoteRevision || undefined,
+      remoteWorksCount,
+      worksCounts,
+    };
+  } catch (err) {
+    const quota = isFirestoreQuotaError(err);
+    return {
+      data: {},
+      complete: false,
+      quotaExceeded: quota,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  } finally {
+    if (timeoutId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timeoutId);
+    }
+  }
+}
+
 // Sync and Subscribe to Entire App State in Firestore
-export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
+export function subscribeToAppData(
+  onUpdate: (data: Partial<AppData>) => void,
+  options?: {
+    onError?: (err: unknown, path: string) => void;
+    skipPublishedWorks?: boolean;
+  }
+) {
   const unsubscribers: (() => void)[] = [];
   let hasSeededInFirestore = false;
   const emptyCollectionsSeen = new Set<AppCollectionName>();
+
+  const reportError = (err: unknown, operationType: OperationType, path: string) => {
+    handleFirestoreError(err, operationType, path);
+    options?.onError?.(err, path);
+  };
 
   // Watch mockup_version so we know whether Firestore owns empty collections
   const unsubVersion = onSnapshot(
@@ -1561,7 +1802,7 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
       }
     },
     (err) => {
-      handleFirestoreError(err, OperationType.GET, 'settings/mockup_version');
+      reportError(err, OperationType.GET, 'settings/mockup_version');
     }
   );
   unsubscribers.push(unsubVersion);
@@ -1586,7 +1827,7 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
       }
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'heroStories');
+      reportError(err, OperationType.LIST, 'heroStories');
     }
   );
   unsubscribers.push(unsubStories);
@@ -1610,34 +1851,36 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
       }
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'knowledgeBase');
+      reportError(err, OperationType.LIST, 'knowledgeBase');
     }
   );
   unsubscribers.push(unsubKb);
 
   // 3. Published Works (Media Library)
-  const unsubWorks = onSnapshot(
-    collection(db, 'publishedWorks'),
-    (snapshot) => {
-      if (!snapshot.empty) {
-        emptyCollectionsSeen.delete('publishedWorks');
-        const works: PublishedWork[] = [];
-        snapshot.forEach((docSnap) => {
-          works.push({ ...(docSnap.data() as PublishedWork), id: docSnap.id });
-        });
-        onUpdate({ publishedWorks: works });
-      } else {
-        emptyCollectionsSeen.add('publishedWorks');
-        if (hasSeededInFirestore) {
-          onUpdate({ publishedWorks: [] });
+  if (!options?.skipPublishedWorks) {
+    const unsubWorks = onSnapshot(
+      collection(db, 'publishedWorks'),
+      (snapshot) => {
+        if (!snapshot.empty) {
+          emptyCollectionsSeen.delete('publishedWorks');
+          const works: PublishedWork[] = [];
+          snapshot.forEach((docSnap) => {
+            works.push({ ...(docSnap.data() as PublishedWork), id: docSnap.id });
+          });
+          onUpdate({ publishedWorks: works });
+        } else {
+          emptyCollectionsSeen.add('publishedWorks');
+          if (hasSeededInFirestore) {
+            onUpdate({ publishedWorks: [] });
+          }
         }
+      },
+      (err) => {
+        reportError(err, OperationType.LIST, 'publishedWorks');
       }
-    },
-    (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'publishedWorks');
-    }
-  );
-  unsubscribers.push(unsubWorks);
+    );
+    unsubscribers.push(unsubWorks);
+  }
 
   // 4. Viral Clips
   const unsubClips = onSnapshot(
@@ -1658,7 +1901,7 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
       }
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'viralClips');
+      reportError(err, OperationType.LIST, 'viralClips');
     }
   );
   unsubscribers.push(unsubClips);
@@ -1682,7 +1925,7 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
       }
     },
     (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'incidentTimeline');
+      reportError(err, OperationType.LIST, 'incidentTimeline');
     }
   );
   unsubscribers.push(unsubTimeline);
@@ -1696,7 +1939,7 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
       }
     },
     (err) => {
-      handleFirestoreError(err, OperationType.GET, 'settings/music');
+      reportError(err, OperationType.GET, 'settings/music');
     }
   );
   unsubscribers.push(unsubMusic);
@@ -1710,7 +1953,7 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
       }
     },
     (err) => {
-      handleFirestoreError(err, OperationType.GET, 'settings/chatbot');
+      reportError(err, OperationType.GET, 'settings/chatbot');
     }
   );
   unsubscribers.push(unsubChatbot);
@@ -1726,7 +1969,7 @@ export function subscribeToAppData(onUpdate: (data: Partial<AppData>) => void) {
       }
     },
     (err) => {
-      handleFirestoreError(err, OperationType.GET, 'settings/marqueeTicker');
+      reportError(err, OperationType.GET, 'settings/marqueeTicker');
     }
   );
   unsubscribers.push(unsubTicker);
@@ -1752,7 +1995,7 @@ export function subscribeToAdminData(onUpdate: (data: Partial<AppData>) => void)
         subs.sort((a, b) => new Date(b.subscribedAt || 0).getTime() - new Date(a.subscribedAt || 0).getTime());
         onUpdate({ newsSubscribers: subs });
       } else {
-        onUpdate({ newsSubscribers: defaultNewsSubscribers });
+        onUpdate({ newsSubscribers: [] });
       }
     },
     (err) => {
@@ -1773,7 +2016,7 @@ export function subscribeToAdminData(onUpdate: (data: Partial<AppData>) => void)
         logs.sort((a, b) => new Date(b.sentAt || 0).getTime() - new Date(a.sentAt || 0).getTime());
         onUpdate({ newsBroadcasts: logs });
       } else {
-        onUpdate({ newsBroadcasts: defaultNewsBroadcasts });
+        onUpdate({ newsBroadcasts: [] });
       }
     },
     (err) => {
@@ -2153,18 +2396,8 @@ export async function saveNewsBroadcast(broadcast: NewsBroadcastLog): Promise<vo
   }
 }
 
-// Anonymous Visitor Action Logging for stats/analytics
-export async function logVisitorAction(action: string, page: string = 'home') {
-  try {
-    const id = 'log_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
-    await setDoc(doc(db, 'visitorLogs', id), {
-      timestamp: new Date().toISOString(),
-      action,
-      page,
-      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 300) : '',
-    });
-  } catch (err) {
-    // Non-blocking log failure
-  }
+// Public browser writes to visitorLogs are disabled for security and quota protection
+export async function logVisitorAction(_action: string, _page: string = 'home') {
+  return;
 }
 

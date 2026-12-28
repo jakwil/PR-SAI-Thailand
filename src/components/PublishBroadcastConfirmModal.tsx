@@ -20,6 +20,7 @@ import {
 import { HeroStory, NewsSubscriber, NewsBroadcastLog } from '../types';
 import { playDigitalSound } from '../utils/audioEffects';
 import { SmtpConfigModal } from './SmtpConfigModal';
+import { getAdminAuthHeaders } from '../firebase';
 
 interface PublishBroadcastConfirmModalProps {
   isOpen: boolean;
@@ -64,7 +65,8 @@ export const PublishBroadcastConfirmModal: React.FC<PublishBroadcastConfirmModal
 
   const fetchSmtpStatus = async () => {
     try {
-      const res = await fetch('/api/email/smtp-status');
+      const authHeaders = await getAdminAuthHeaders();
+      const res = await fetch('/api/email/smtp-status', { headers: authHeaders });
       if (res.ok) {
         const data = await res.json();
         setSmtpStatus(data);
@@ -119,9 +121,10 @@ export const PublishBroadcastConfirmModal: React.FC<PublishBroadcastConfirmModal
       setInstantTestResult(null);
       playDigitalSound('select');
 
+      const authHeaders = await getAdminAuthHeaders();
       const res = await fetch('/api/email/test-smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ targetEmail }),
       });
       const data = await res.json();
@@ -212,9 +215,10 @@ export const PublishBroadcastConfirmModal: React.FC<PublishBroadcastConfirmModal
       setIsAiLoading(true);
       playDigitalSound('select');
 
+      const authHeaders = await getAdminAuthHeaders();
       const res = await fetch('/api/ai/recommend-news-broadcast', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           story,
           subscribers: activeSubscribers.map((s) => ({

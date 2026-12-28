@@ -27,6 +27,8 @@ interface AdminAuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAuthSuccess: (email: string) => void;
+  embedded?: boolean;
+  hideClose?: boolean;
 }
 
 // SHA-256 digests of "<lowercase_email>:<passcode>"
@@ -47,6 +49,8 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
   isOpen,
   onClose,
   onAuthSuccess,
+  embedded = false,
+  hideClose = false,
 }) => {
   const [googleUser, setGoogleUser] = useState<User | null>(null);
   const [isSigningInGoogle, setIsSigningInGoogle] = useState(false);
@@ -162,11 +166,15 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-4 dialog-backdrop"
-      role="dialog"
-      aria-modal="true"
+      className={
+        embedded
+          ? 'w-full flex items-center justify-center'
+          : 'fixed inset-0 z-[80] flex items-center justify-center p-4 dialog-backdrop'
+      }
+      role={embedded ? undefined : 'dialog'}
+      aria-modal={embedded ? undefined : 'true'}
     >
-      <div className="relative w-full max-w-md rounded-[12px] dialog-surface overflow-hidden">
+      <div className="relative w-full max-w-md rounded-[12px] dialog-surface overflow-hidden shadow-xl">
         {/* Header */}
         <div className="px-6 py-4 border-b border-[var(--border-default)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -181,15 +189,17 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
-            title="ปิดหน้าต่าง"
-            aria-label="ปิดหน้าต่าง"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!hideClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
+              title="ปิดหน้าต่าง"
+              aria-label="ปิดหน้าต่าง"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* Body */}

@@ -1,94 +1,28 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  Fingerprint,
   Menu,
   X,
-  ShieldCheck,
-  Check,
   Search,
   ExternalLink,
+  ChevronRight,
+  Megaphone,
+  Newspaper,
 } from 'lucide-react';
 import { AppData } from '../types';
 import { QuickSearchBar } from './QuickSearchBar';
 import { playDigitalSound } from '../utils/audioEffects';
 
 interface NavbarProps {
-  isAdminLoggedIn: boolean;
-  onOpenAdminPanel: () => void;
-  onBiometricSuccess: () => void;
   onOpenBureauStructure: () => void;
   searchData: AppData;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  isAdminLoggedIn,
-  onOpenAdminPanel,
-  onBiometricSuccess,
   onOpenBureauStructure,
   searchData,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [holdProgress, setHoldProgress] = useState(0);
-  const [isHolding, setIsHolding] = useState(false);
-  const [scanSuccess, setScanSuccess] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
-
-  const animationRef = useRef<number | null>(null);
-  const startTimeRef = useRef<number | null>(null);
-  const HOLD_DURATION = 3000;
-
-  const startHold = () => {
-    if (isAdminLoggedIn || scanSuccess || isHolding) {
-      if (isAdminLoggedIn) onOpenAdminPanel();
-      return;
-    }
-
-    setIsHolding(true);
-    startTimeRef.current = performance.now();
-
-    const updateProgress = (currentTime: number) => {
-      if (!startTimeRef.current) return;
-      const elapsed = currentTime - startTimeRef.current;
-      const progress = Math.min((elapsed / HOLD_DURATION) * 100, 100);
-      setHoldProgress(progress);
-
-      if (progress < 100) {
-        animationRef.current = requestAnimationFrame(updateProgress);
-      } else {
-        setIsHolding(false);
-        setScanSuccess(true);
-        if (typeof navigator !== 'undefined' && navigator.vibrate) {
-          navigator.vibrate([100, 50, 150]);
-        }
-
-        setTimeout(() => {
-          setScanSuccess(false);
-          setHoldProgress(0);
-          onBiometricSuccess();
-        }, 350);
-      }
-    };
-
-    animationRef.current = requestAnimationFrame(updateProgress);
-  };
-
-  const cancelHold = () => {
-    if (scanSuccess) return;
-    if (animationRef.current) {
-      cancelAnimationFrame(animationRef.current);
-    }
-    setIsHolding(false);
-    startTimeRef.current = null;
-    setHoldProgress(0);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -113,15 +47,11 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [mobileMenuOpen, searchModalOpen]);
 
-  const radius = 15;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (holdProgress / 100) * circumference;
-
   return (
     <>
       {/* 56px Sticky Rich Royal Blue Header with Subtle Glow & Gold Trim */}
       <header className="sticky top-0 z-50 w-full h-14 bg-gradient-to-r from-[#0F2A5E] via-[#173B82] to-[#0F2A5E] dark:from-[#0C224D] dark:via-[#143370] dark:to-[#0C224D] border-b-2 border-[#D4B46A] shadow-[0_4px_22px_rgba(23,59,130,0.42),0_1px_10px_rgba(212,180,106,0.28)] text-white select-none transition-colors duration-200">
-        <div className="w-full max-w-[1380px] h-full px-4 sm:px-6 lg:px-12 mx-auto flex items-center justify-between gap-3">
+        <div className="w-full max-w-[1380px] h-full px-4 sm:px-6 lg:px-10 mx-auto flex items-center justify-between gap-3">
           {/* Left: PR SAO Brand Logo & Title */}
           <a
             href="#home"
@@ -151,34 +81,47 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="text-[14px] sm:text-[15px] font-medium text-white truncate">
                 PR - SAI Thailand
               </span>
-              <span className="hidden sm:block text-[13px] font-normal text-white/75 whitespace-nowrap">
+              <span className="hidden sm:block lg:hidden xl:block text-[12px] font-normal text-white/75 whitespace-nowrap">
                 สำนักประชาสัมพันธ์และสื่อสารองค์กร (สปส.)
               </span>
             </div>
           </a>
 
-          {/* Center-Right: Plain Text Links on Desktop */}
+          {/* Center-Right: Core Section Links on Desktop Only */}
           <nav
             aria-label="ลิงก์หลัก"
-            className="hidden lg:flex items-center gap-6 text-[14px] font-medium text-white/85"
+            className="hidden lg:flex items-center gap-1 xl:gap-2 text-[13px] xl:text-[14px] font-medium text-white/90"
           >
-            <a
-              href="https://pr-request-system.vercel.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-white transition-colors whitespace-nowrap"
-              title="ขอรับการสนับสนุนงาน PR สำนักประชาสัมพันธ์และสื่อสารองค์กร (สปส.) สตง."
+            <button
+              type="button"
+              onClick={() => {
+                playDigitalSound('select');
+                onOpenBureauStructure();
+              }}
+              className="px-3 py-1.5 rounded-[6px] hover:text-white hover:bg-white/12 transition-colors whitespace-nowrap cursor-pointer"
             >
-              ขอรับการสนับสนุนงาน PR
+              โครงสร้างและภารกิจ
+            </button>
+            <a
+              href="#viral-clips"
+              onClick={() => playDigitalSound('select')}
+              className="px-3 py-1.5 rounded-[6px] hover:text-white hover:bg-white/12 transition-colors whitespace-nowrap"
+            >
+              ข่าว &amp; คลิปไวรัล สตง.
             </a>
             <a
-              href="https://saonewsmonitor.pages.dev/all/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-white transition-colors whitespace-nowrap"
-              title="เปิดระบบ SAO News Monitor (ข่าวจากสื่อ)"
+              href="#incident-timeline"
+              onClick={() => playDigitalSound('select')}
+              className="px-3 py-1.5 rounded-[6px] hover:text-white hover:bg-white/12 transition-colors whitespace-nowrap"
             >
-              SAO News Monitor
+              สถานการณ์อาคาร สตง.
+            </a>
+            <a
+              href="#published-works"
+              onClick={() => playDigitalSound('select')}
+              className="px-3 py-1.5 rounded-[6px] hover:text-white hover:bg-white/12 transition-colors whitespace-nowrap"
+            >
+              คลังสื่อดิจิทัล
             </a>
           </nav>
 
@@ -196,72 +139,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Search className="w-5 h-5 stroke-[1.5]" />
             </button>
-
-            {/* Admin Fingerprint Trigger (3s hold preserved) */}
-            <div className="hidden sm:flex relative items-center shrink-0">
-              {isAdminLoggedIn ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    playDigitalSound('select');
-                    onOpenAdminPanel();
-                  }}
-                  className="h-9 px-2.5 rounded-full text-white hover:bg-white/12 transition-colors flex items-center gap-1.5 text-[14px] font-medium cursor-pointer"
-                  title="เปิดหน้าต่าง Admin"
-                >
-                  <ShieldCheck className="w-5 h-5 stroke-[1.5] text-[#4ADE80]" />
-                  <span className="hidden md:inline">Admin</span>
-                </button>
-              ) : (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  aria-label="แตะค้าง 3 วินาทีเพื่อเข้าสู่โหมดเลือก Google Account (Admin)"
-                  className="relative w-11 h-11 md:w-9 md:h-9 rounded-full flex items-center justify-center select-none touch-none cursor-pointer text-white/85 hover:text-white hover:bg-white/12 transition-colors"
-                  onMouseDown={startHold}
-                  onMouseUp={cancelHold}
-                  onMouseLeave={cancelHold}
-                  onTouchStart={startHold}
-                  onTouchEnd={cancelHold}
-                  onTouchCancel={cancelHold}
-                  onContextMenu={(e) => e.preventDefault()}
-                  title="แตะค้าง 3 วินาทีเพื่อเข้าสู่โหมดเลือก Google Account (Admin)"
-                >
-                  <svg viewBox="0 0 36 36" className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none">
-                    <circle
-                      cx="18"
-                      cy="18"
-                      r={radius}
-                      className="stroke-transparent"
-                      strokeWidth="2"
-                      fill="transparent"
-                    />
-                    <circle
-                      cx="18"
-                      cy="18"
-                      r={radius}
-                      style={{
-                        stroke: scanSuccess ? '#15803D' : isHolding ? '#3E6AE1' : 'transparent',
-                      }}
-                      strokeWidth="2"
-                      fill="transparent"
-                      strokeDasharray={circumference}
-                      strokeDashoffset={strokeDashoffset}
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  {scanSuccess ? (
-                    <Check className="w-5 h-5 stroke-[1.5] text-[#4ADE80]" />
-                  ) : (
-                    <Fingerprint
-                      className={`w-5 h-5 stroke-[1.5] ${
-                        isHolding ? 'text-[#7DA2F5]' : ''
-                      }`}
-                    />
-                  )}
-                </div>
-              )}
-            </div>
 
             <button
               type="button"
@@ -334,35 +211,41 @@ export const Navbar: React.FC<NavbarProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="เมนูหลัก"
-            className="fixed inset-y-0 right-0 z-[55] w-full sm:w-[380px] bg-[var(--surface-bg)] text-[var(--ink-heading)] border-l border-[var(--border-default)] flex flex-col animate-slide-in-right"
+            className="fixed inset-y-0 right-0 z-[55] w-full sm:w-[400px] bg-[#F8FAFC] dark:bg-[var(--surface-bg)] text-[var(--ink-heading)] border-l border-[var(--border-default)] shadow-[-14px_0_40px_rgba(15,42,94,0.22)] flex flex-col animate-slide-in-right"
           >
-            <div className="h-14 px-6 flex items-center justify-between border-b border-[var(--border-default)] shrink-0">
-              <span className="text-[14px] font-medium text-[var(--ink-secondary)]">
-                PR - SAI Thailand
-              </span>
+            <div className="h-14 px-5 flex items-center justify-between bg-gradient-to-r from-[#0F2A5E] to-[#173B82] border-b-2 border-[#D4B46A] text-white shrink-0">
+              <div className="flex flex-col leading-tight">
+                <span className="text-[14px] font-semibold text-white">
+                  PR - SAI Thailand
+                </span>
+                <span className="text-[11px] text-[#F3DFA6]">
+                  เมนูนำทางและระบบบริการ
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   playDigitalSound('blip');
                   setMobileMenuOpen(false);
                 }}
-                className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--ink-heading)] hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
                 aria-label="ปิดเมนู"
               >
-                <X className="w-5 h-5 stroke-[1.5]" />
+                <X className="w-5 h-5 stroke-[1.75]" />
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-6 py-6 flex flex-col">
+            <nav className="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-2.5">
               <a
                 href="#home"
                 onClick={() => {
                   playDigitalSound('select');
                   setMobileMenuOpen(false);
                 }}
-                className="py-3.5 text-[18px] font-medium text-[var(--ink-heading)] hover:text-[var(--accent-blue)] border-b border-[var(--border-default)] transition-colors"
+                className="group w-full px-4 py-3 rounded-[10px] bg-white dark:bg-[var(--surface-alt)] border border-[#E2E8F0] dark:border-[var(--border-default)] shadow-[0_2px_8px_rgba(15,42,94,0.06)] hover:shadow-[0_6px_16px_rgba(15,42,94,0.12)] hover:border-[#3E6AE1]/45 hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-2 text-[16px] font-medium text-[#0F2A5E] dark:text-[var(--ink-heading)] hover:text-[#1D4696] transition-all duration-200"
               >
-                หน้าแรก
+                <span>หน้าแรก</span>
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#1D4696] group-hover:translate-x-0.5 transition-all shrink-0" />
               </a>
 
               <button
@@ -372,9 +255,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setMobileMenuOpen(false);
                   onOpenBureauStructure();
                 }}
-                className="w-full py-3.5 text-[18px] font-medium text-[var(--ink-heading)] hover:text-[var(--accent-blue)] border-b border-[var(--border-default)] text-left transition-colors cursor-pointer"
+                className="group w-full px-4 py-3 rounded-[10px] bg-white dark:bg-[var(--surface-alt)] border border-[#E2E8F0] dark:border-[var(--border-default)] shadow-[0_2px_8px_rgba(15,42,94,0.06)] hover:shadow-[0_6px_16px_rgba(15,42,94,0.12)] hover:border-[#3E6AE1]/45 hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-2 text-[16px] font-medium text-[#0F2A5E] dark:text-[var(--ink-heading)] hover:text-[#1D4696] text-left transition-all duration-200 cursor-pointer"
               >
-                โครงสร้างและภารกิจ
+                <span>โครงสร้างและภารกิจ</span>
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#1D4696] group-hover:translate-x-0.5 transition-all shrink-0" />
               </button>
 
               <a
@@ -383,9 +267,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   playDigitalSound('select');
                   setMobileMenuOpen(false);
                 }}
-                className="py-3.5 text-[18px] font-medium text-[var(--ink-heading)] hover:text-[var(--accent-blue)] border-b border-[var(--border-default)] transition-colors"
+                className="group w-full px-4 py-3 rounded-[10px] bg-white dark:bg-[var(--surface-alt)] border border-[#E2E8F0] dark:border-[var(--border-default)] shadow-[0_2px_8px_rgba(15,42,94,0.06)] hover:shadow-[0_6px_16px_rgba(15,42,94,0.12)] hover:border-[#3E6AE1]/45 hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-2 text-[16px] font-medium text-[#0F2A5E] dark:text-[var(--ink-heading)] hover:text-[#1D4696] transition-all duration-200"
               >
-                ข่าว &amp; คลิปไวรัล สตง.
+                <span>ข่าว &amp; คลิปไวรัล สตง.</span>
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#1D4696] group-hover:translate-x-0.5 transition-all shrink-0" />
               </a>
 
               <a
@@ -394,9 +279,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   playDigitalSound('select');
                   setMobileMenuOpen(false);
                 }}
-                className="py-3.5 text-[18px] font-medium text-[var(--ink-heading)] hover:text-[var(--accent-blue)] border-b border-[var(--border-default)] transition-colors"
+                className="group w-full px-4 py-3 rounded-[10px] bg-white dark:bg-[var(--surface-alt)] border border-[#E2E8F0] dark:border-[var(--border-default)] shadow-[0_2px_8px_rgba(15,42,94,0.06)] hover:shadow-[0_6px_16px_rgba(15,42,94,0.12)] hover:border-[#3E6AE1]/45 hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-2 text-[16px] font-medium text-[#0F2A5E] dark:text-[var(--ink-heading)] hover:text-[#1D4696] transition-all duration-200"
               >
-                สถานการณ์อาคาร สตง.
+                <span>สถานการณ์อาคาร สตง.</span>
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#1D4696] group-hover:translate-x-0.5 transition-all shrink-0" />
               </a>
 
               <a
@@ -405,9 +291,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   playDigitalSound('select');
                   setMobileMenuOpen(false);
                 }}
-                className="py-3.5 text-[18px] font-medium text-[var(--ink-heading)] hover:text-[var(--accent-blue)] border-b border-[var(--border-default)] transition-colors"
+                className="group w-full px-4 py-3 rounded-[10px] bg-white dark:bg-[var(--surface-alt)] border border-[#E2E8F0] dark:border-[var(--border-default)] shadow-[0_2px_8px_rgba(15,42,94,0.06)] hover:shadow-[0_6px_16px_rgba(15,42,94,0.12)] hover:border-[#3E6AE1]/45 hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-2 text-[16px] font-medium text-[#0F2A5E] dark:text-[var(--ink-heading)] hover:text-[#1D4696] transition-all duration-200"
               >
-                คลังสื่อดิจิทัล
+                <span>คลังสื่อดิจิทัล</span>
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#1D4696] group-hover:translate-x-0.5 transition-all shrink-0" />
               </a>
 
               <a
@@ -416,73 +303,69 @@ export const Navbar: React.FC<NavbarProps> = ({
                   playDigitalSound('select');
                   setMobileMenuOpen(false);
                 }}
-                className="py-3.5 text-[18px] font-medium text-[var(--ink-heading)] hover:text-[var(--accent-blue)] border-b border-[var(--border-default)] transition-colors"
+                className="group w-full px-4 py-3 rounded-[10px] bg-white dark:bg-[var(--surface-alt)] border border-[#E2E8F0] dark:border-[var(--border-default)] shadow-[0_2px_8px_rgba(15,42,94,0.06)] hover:shadow-[0_6px_16px_rgba(15,42,94,0.12)] hover:border-[#3E6AE1]/45 hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-2 text-[16px] font-medium text-[#0F2A5E] dark:text-[var(--ink-heading)] hover:text-[#1D4696] transition-all duration-200"
               >
-                ประเด็นเด่นที่น่าสนใจ (e-Audit)
+                <span>ประเด็นเด่นที่น่าสนใจ (e-Audit)</span>
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#1D4696] group-hover:translate-x-0.5 transition-all shrink-0" />
               </a>
 
-              <a
-                href="https://pr-request-system.vercel.app"
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  playDigitalSound('select');
-                  setMobileMenuOpen(false);
-                }}
-                className="py-3.5 text-[18px] font-medium text-[var(--ink-heading)] hover:text-[var(--accent-blue)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 transition-colors"
-              >
-                <span>ขอรับการสนับสนุนงาน PR</span>
-                <ExternalLink className="w-4 h-4 stroke-[1.5] text-[var(--ink-secondary)] shrink-0" />
-              </a>
+              <div className="pt-3 mt-1.5 border-t border-[#CBD5E1]/70 dark:border-[var(--border-default)] flex flex-col gap-3">
+                <span className="px-1 text-[12px] font-semibold tracking-wide text-[#64748B] dark:text-[var(--ink-secondary)]">
+                  ระบบงานและบริการสำคัญ
+                </span>
 
-              <a
-                href="https://saonewsmonitor.pages.dev/all/"
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  playDigitalSound('select');
-                  setMobileMenuOpen(false);
-                }}
-                className="py-3.5 text-[18px] font-medium text-[var(--ink-heading)] hover:text-[var(--accent-blue)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 transition-colors"
-              >
-                <span>SAO News Monitor (ข่าวจากสื่อ)</span>
-                <ExternalLink className="w-4 h-4 stroke-[1.5] text-[var(--ink-secondary)] shrink-0" />
-              </a>
-
-              {isAdminLoggedIn && (
-                <button
-                  type="button"
+                <a
+                  href="https://pr-request-system.vercel.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={() => {
                     playDigitalSound('select');
                     setMobileMenuOpen(false);
-                    onOpenAdminPanel();
                   }}
-                  className="w-full py-3.5 text-[18px] font-medium text-[var(--accent-blue)] border-b border-[var(--border-default)] text-left transition-colors cursor-pointer"
+                  className="group w-full px-4 py-3.5 rounded-[12px] bg-gradient-to-r from-[#0F2A5E] via-[#173B82] to-[#1D4696] text-white border border-[#D4B46A] shadow-[0_8px_22px_rgba(15,42,94,0.32),0_0_0_1px_rgba(212,180,106,0.2)] hover:shadow-[0_12px_28px_rgba(15,42,94,0.42),0_0_16px_rgba(212,180,106,0.28)] hover:-translate-y-[2px] active:translate-y-0 flex items-center justify-between gap-3 transition-all duration-200"
                 >
-                  แดชบอร์ดสถิติ (Admin)
-                </button>
-              )}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-[10px] bg-[#D4B46A]/20 border border-[#D4B46A]/70 flex items-center justify-center shrink-0">
+                      <Megaphone className="w-5 h-5 text-[#F3DFA6]" strokeWidth={1.8} />
+                    </span>
+                    <div className="flex flex-col leading-snug min-w-0">
+                      <span className="text-[16px] font-semibold text-white truncate">
+                        ขอรับการสนับสนุนงาน PR
+                      </span>
+                      <span className="text-[12px] text-white/80 truncate">
+                        แจ้งขอความอนุเคราะห์ด้านประชาสัมพันธ์
+                      </span>
+                    </div>
+                  </div>
+                  <ExternalLink className="w-4 h-4 stroke-[2] text-[#F3DFA6] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+                </a>
 
-              {/* Mobile Admin Trigger */}
-              {!isAdminLoggedIn && (
-                <div className="sm:hidden mt-6 pt-4">
-                  <button
-                    type="button"
-                    onMouseDown={startHold}
-                    onMouseUp={cancelHold}
-                    onMouseLeave={cancelHold}
-                    onTouchStart={startHold}
-                    onTouchEnd={cancelHold}
-                    onTouchCancel={cancelHold}
-                    onContextMenu={(e) => e.preventDefault()}
-                    className="btn-secondary w-full"
-                    title="แตะค้าง 3 วินาทีเพื่อเข้าสู่โหมดเลือก Google Account (Admin)"
-                  >
-                    <Fingerprint className="w-5 h-5 stroke-[1.5]" />
-                    <span>{isHolding ? `กำลังยืนยัน... ${Math.round(holdProgress)}%` : 'เข้าสู่ระบบผู้ดูแล (กดค้าง 3 วินาที)'}</span>
-                  </button>
-                </div>
-              )}
+                <a
+                  href="https://saonewsmonitor.pages.dev/all/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    playDigitalSound('select');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="group w-full px-4 py-3.5 rounded-[12px] bg-gradient-to-r from-[#8C6D23] via-[#B8923A] to-[#9A7A2E] text-white border border-[#F3DFA6]/90 shadow-[0_8px_22px_rgba(140,109,35,0.34),0_0_0_1px_rgba(243,223,166,0.25)] hover:shadow-[0_12px_28px_rgba(140,109,35,0.44),0_0_16px_rgba(212,180,106,0.35)] hover:-translate-y-[2px] active:translate-y-0 flex items-center justify-between gap-3 transition-all duration-200"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-[10px] bg-white/20 border border-white/45 flex items-center justify-center shrink-0">
+                      <Newspaper className="w-5 h-5 text-white" strokeWidth={1.8} />
+                    </span>
+                    <div className="flex flex-col leading-snug min-w-0">
+                      <span className="text-[16px] font-semibold text-white truncate">
+                        SAO News Monitor (ข่าวจากสื่อ)
+                      </span>
+                      <span className="text-[12px] text-white/90 truncate">
+                        ติดตามและวิเคราะห์ข่าว สตง. จากสื่อมวลชน
+                      </span>
+                    </div>
+                  </div>
+                  <ExternalLink className="w-4 h-4 stroke-[2] text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+                </a>
+              </div>
             </nav>
           </aside>
         </>

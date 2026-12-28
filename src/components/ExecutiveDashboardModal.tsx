@@ -233,7 +233,7 @@ export const ExecutiveDashboardModal: React.FC<ExecutiveDashboardModalProps> = (
                 </span>
               </div>
               <p className="text-[13px] text-[var(--text-secondary)]">
-                วันนี้: +{analyticsData.todayShares.toLocaleString()} ครั้ง · LINE สูงสุด 45%
+                วันนี้: +{analyticsData.todayShares.toLocaleString()} ครั้ง
               </p>
             </div>
 
@@ -245,7 +245,6 @@ export const ExecutiveDashboardModal: React.FC<ExecutiveDashboardModalProps> = (
                 <span className="text-[32px] sm:text-[36px] font-medium text-[var(--text-heading)] leading-none tabular-nums">
                   {analyticsData.avgEngagementTime}
                 </span>
-                <span className="text-[14px] text-[var(--text-secondary)]">นาที</span>
               </div>
               <p className="text-[13px] text-[var(--text-secondary)]">
                 Bounce Rate: {analyticsData.bounceRatePct}%

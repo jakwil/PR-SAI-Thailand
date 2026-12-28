@@ -1,4 +1,5 @@
-import express from 'express';
+import crypto from 'crypto';
+import express, { type Request, type Response, type NextFunction } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -12,6 +13,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
 const portArgIdx = process.argv.indexOf('--port');
 const cliPort = portArgIdx !== -1 ? Number(process.argv[portArgIdx + 1]) : NaN;
 const PORT =
@@ -23,7 +27,246 @@ const PORT =
     ? 3000
     : Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: '25mb' }));
+// Security headers (Report-Only CSP & no X-Frame-Options: DENY so preview iframe & public viewing stay intact)
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://*.firebaseapp.com https://static.cloudflareinsights.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob: https:",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://cloudflareinsights.com wss://*.firebaseio.com",
+  "frame-src 'self' https://*.firebaseapp.com https://www.youtube.com https://www.youtube-nocookie.com https://www.tiktok.com https://www.facebook.com https://drive.google.com",
+].join('; ');
+
+app.use((req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  res.setHeader('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY);
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+app.use(express.json({ limit: '10mb' }));
+
+// ==========================================
+// SECURITY HELPERS (AUTH, RATE LIMIT, SANITIZATION)
+// ==========================================
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'gen-lang-client-0521652977';
+const DEFAULT_ADMIN_EMAILS = ['jakwil@jakwil.page', 'auditpicture.webapp@gmail.com'];
+const ALLOWED_ADMIN_EMAILS = new Set(
+  (process.env.ALLOWED_ADMIN_EMAILS
+    ? process.env.ALLOWED_ADMIN_EMAILS.split(',')
+    : DEFAULT_ADMIN_EMAILS
+  )
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+);
+
+const GOOGLE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+let cachedGoogleCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
+
+async function getGooglePublicCerts(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (cachedGoogleCerts && cachedGoogleCerts.expiresAt > now) {
+    return cachedGoogleCerts.certs;
+  }
+  const resp = await fetch(GOOGLE_CERTS_URL, { signal: AbortSignal.timeout(8000) });
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch Firebase signing certs (${resp.status})`);
+  }
+  const certs = (await resp.json()) as Record<string, string>;
+  const cacheControl = resp.headers.get('cache-control') || '';
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
+  const maxAgeSec = maxAgeMatch ? Math.min(Number(maxAgeMatch[1]), 86400) : 3600;
+  cachedGoogleCerts = { certs, expiresAt: now + maxAgeSec * 1000 };
+  return certs;
+}
+
+function decodeBase64UrlJson(segment: string): any {
+  const padded = segment.replace(/-/g, '+').replace(/_/g, '/');
+  const buf = Buffer.from(padded, 'base64');
+  return JSON.parse(buf.toString('utf8'));
+}
+
+async function verifyFirebaseIdToken(token: string): Promise<{ email: string; uid: string } | null> {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  let header: any;
+  let payload: any;
+  try {
+    header = decodeBase64UrlJson(parts[0]);
+    payload = decodeBase64UrlJson(parts[1]);
+  } catch {
+    return null;
+  }
+
+  if (header?.alg !== 'RS256' || typeof header?.kid !== 'string') return null;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    payload?.aud !== FIREBASE_PROJECT_ID ||
+    payload?.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` ||
+    typeof payload?.sub !== 'string' ||
+    payload.sub.length === 0 ||
+    typeof payload?.exp !== 'number' ||
+    payload.exp <= nowSec ||
+    typeof payload?.iat !== 'number' ||
+    payload.iat > nowSec + 300 ||
+    payload?.email_verified !== true ||
+    typeof payload?.email !== 'string'
+  ) {
+    return null;
+  }
+
+  const email = payload.email.trim().toLowerCase();
+  if (!ALLOWED_ADMIN_EMAILS.has(email)) return null;
+
+  try {
+    const certs = await getGooglePublicCerts();
+    const cert = certs[header.kid];
+    if (!cert) return null;
+
+    const signingInput = Buffer.from(`${parts[0]}.${parts[1]}`, 'utf8');
+    const sigBase64 = parts[2].replace(/-/g, '+').replace(/_/g, '/');
+    const signature = Buffer.from(sigBase64, 'base64');
+    const verified = crypto.verify('RSA-SHA256', signingInput, cert, signature);
+    if (!verified) return null;
+    return { email, uid: payload.sub };
+  } catch {
+    return null;
+  }
+}
+
+function timingSafeTokenMatch(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+async function isRequestAdmin(req: Request): Promise<boolean> {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) return false;
+  const token = authHeader.slice(7).trim();
+  if (!token) return false;
+
+  const apiToken = (process.env.ADMIN_API_TOKEN || '').trim();
+  if (apiToken && timingSafeTokenMatch(token, apiToken)) {
+    return true;
+  }
+
+  const verified = await verifyFirebaseIdToken(token);
+  return Boolean(verified);
+}
+
+async function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
+  const ok = await isRequestAdmin(req);
+  if (!ok) {
+    return res.status(401).json({ error: 'Unauthorized: กรุณาเข้าสู่ระบบผู้ดูแลระบบก่อนดำเนินการ' });
+  }
+  next();
+}
+
+// Lightweight in-memory rate limiter per IP
+function createRateLimiter(windowMs: number, maxRequests: number) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (req: Request, res: Response, next: NextFunction) => {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const entry = hits.get(ip);
+    if (!entry || entry.resetAt <= now) {
+      hits.set(ip, { count: 1, resetAt: now + windowMs });
+      if (hits.size > 5000) {
+        for (const [k, v] of hits) {
+          if (v.resetAt <= now) hits.delete(k);
+        }
+      }
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > maxRequests) {
+      res.setHeader('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
+      return res.status(429).json({ error: 'มีการเรียกใช้งานถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง' });
+    }
+    next();
+  };
+}
+
+const chatLimiter = createRateLimiter(60_000, 20);
+const ttsLimiter = createRateLimiter(60_000, 15);
+const aiAdminLimiter = createRateLimiter(60_000, 12);
+const audioProxyLimiter = createRateLimiter(60_000, 45);
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeUrl(raw: string | undefined | null, fallback = '#'): string {
+  if (!raw || typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('#') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:' || parsed.protocol === 'tel:') {
+      return parsed.toString();
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
+const ALLOWED_AUDIO_HOSTS = new Set([
+  'drive.google.com',
+  'drive.usercontent.google.com',
+  'docs.google.com',
+  'dropbox.com',
+  'www.dropbox.com',
+  'dl.dropboxusercontent.com',
+  'cdn.freesound.org',
+]);
+
+function isAllowedAudioUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    return ALLOWED_AUDIO_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+const MAX_AUDIO_PROXY_BYTES = 25 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const ALLOWED_UPLOAD_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
+const FALLBACK_AUDIO_URL = 'https://cdn.freesound.org/previews/612/612095_5674468-lq.mp3';
+
+function stripPrivateData(data: any) {
+  if (!data || typeof data !== 'object') return {};
+  const {
+    smtpSettings: _smtp,
+    newsSubscribers: _subs,
+    newsBroadcasts: _bcasts,
+    ...publicFields
+  } = data;
+  return publicFields;
+}
 
 // Lazy-load Gemini SDK & Nodemailer only when their API endpoints are invoked
 // so cold boot binds port 3000 immediately.
@@ -410,57 +653,18 @@ const defaultData = {
     updatedAt: new Date().toISOString(),
   },
   smtpSettings: {
-    enabled: true,
-    service: 'gmail',
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    user: 'auditpicture.webapp@gmail.com',
-    pass: 'lshrfqvictfvhxgx',
-    fromName: 'สำนักประชาสัมพันธ์และสื่อสารองค์กร สตง. (PR SAI Thailand)',
-    fromEmail: 'auditpicture.webapp@gmail.com',
+    enabled: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS),
+    service: process.env.SMTP_HOST?.includes('gmail') || !process.env.SMTP_HOST ? 'gmail' : 'custom',
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: Number(process.env.SMTP_PORT) || 465,
+    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : true,
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    fromName: process.env.SMTP_FROM_NAME || 'สำนักประชาสัมพันธ์และสื่อสารองค์กร สตง. (PR SAI Thailand)',
+    fromEmail: process.env.SMTP_FROM || process.env.SMTP_USER || '',
     updatedAt: new Date().toISOString()
   },
-  newsSubscribers: [
-    {
-      id: 'sub_admin_jakwil',
-      email: 'jakwil@jakwil.page',
-      storyId: 'story-photo-1',
-      storyTitle: 'ข่าวเด่น สตง. นโยบายและการตรวจสอบเชิงรุก',
-      category: 'ข่าวภาพนิ่ง / ภาพกิจกรรม',
-      subscribedAt: new Date().toISOString(),
-      active: true,
-      tags: ['ผู้ดูแลระบบ', 'ข่าวเด่น สตง.', 'ทุกหมวดหมู่'],
-      notifyCount: 1,
-      lastNotifiedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    },
-    {
-      id: 'sub_rebellion',
-      email: 'rebellion.vip@gmail.com',
-      storyId: 'story-photo-1',
-      storyTitle: 'ข่าวเด่น สตง.',
-      category: 'ข่าวเด่น สตง.',
-      subscribedAt: '2026-10-18T03:39:50.841Z',
-      active: true,
-      tags: ['ข่าวเด่น สตง.', 'สรุปรายสัปดาห์'],
-      notifyCount: 2,
-      lastNotifiedAt: '2026-10-18T04:16:54.933Z',
-      updatedAt: new Date().toISOString()
-    },
-    {
-      id: 'sub_audit_webapp',
-      email: 'auditpicture.webapp@gmail.com',
-      storyId: 'story-photo-1',
-      storyTitle: 'ข่าวเด่น สตง.',
-      category: 'ข่าวเด่น สตง.',
-      subscribedAt: new Date().toISOString(),
-      active: true,
-      tags: ['บัญชีผู้ส่ง สตง.'],
-      notifyCount: 0,
-      updatedAt: new Date().toISOString()
-    }
-  ],
+  newsSubscribers: [] as any[],
   marqueeTicker: {
     enabled: true,
     direction: 'right-to-left',
@@ -538,32 +742,48 @@ function syncDataFromFile() {
 }
 
 // API Routes
-app.get('/api/data', (req, res) => {
+app.get('/api/data', async (req, res) => {
   syncDataFromFile();
-  res.json(currentData);
+  const isAdmin = await isRequestAdmin(req);
+  if (isAdmin) {
+    const safeAdminData = {
+      ...currentData,
+      smtpSettings: currentData.smtpSettings
+        ? { ...currentData.smtpSettings, pass: currentData.smtpSettings.pass ? '******' : '' }
+        : undefined,
+    };
+    return res.json(safeAdminData);
+  }
+  return res.json(stripPrivateData(currentData));
 });
 
-app.post('/api/data', (req, res) => {
+app.post('/api/data', requireAdminAuth, (req, res) => {
   try {
     syncDataFromFile();
-    currentData = { ...currentData, ...req.body };
+    const {
+      smtpSettings: _ignoreSmtp,
+      newsSubscribers: _ignoreSubs,
+      newsBroadcasts: _ignoreBcasts,
+      ...allowedUpdates
+    } = req.body || {};
+    currentData = { ...currentData, ...allowedUpdates };
     fs.writeFileSync(DATA_FILE, JSON.stringify(currentData, null, 2));
-    res.json({ success: true, data: currentData });
+    res.json({ success: true, data: stripPrivateData(currentData) });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Subscriber Endpoints
-app.get('/api/subscribers', (req, res) => {
+// Subscriber Endpoints (Admin only)
+app.get('/api/subscribers', requireAdminAuth, (req, res) => {
   syncDataFromFile();
   res.json({ subscribers: (currentData as any).newsSubscribers || [] });
 });
 
-app.post('/api/subscribers', (req, res) => {
+app.post('/api/subscribers', requireAdminAuth, (req, res) => {
   try {
-    const { email, storyId, storyTitle, category, tags } = req.body;
-    if (!email || !storyId) {
+    const { email, storyId, storyTitle, category, tags } = req.body || {};
+    if (!email || typeof email !== 'string' || !storyId || typeof storyId !== 'string') {
       return res.status(400).json({ error: 'Email and storyId are required' });
     }
 
@@ -576,7 +796,7 @@ app.post('/api/subscribers', (req, res) => {
       category: category || 'ทั่วไป',
       subscribedAt: new Date().toISOString(),
       active: true,
-      tags: tags || [],
+      tags: Array.isArray(tags) ? tags : [],
       notifyCount: 0,
       updatedAt: new Date().toISOString()
     };
@@ -597,7 +817,7 @@ app.post('/api/subscribers', (req, res) => {
   }
 });
 
-app.delete('/api/subscribers/:id', (req, res) => {
+app.delete('/api/subscribers/:id', requireAdminAuth, (req, res) => {
   try {
     const { id } = req.params;
     let subs = (currentData as any).newsSubscribers || [];
@@ -714,15 +934,28 @@ function generateNewsletterHtml(params: {
   recipientEmail?: string;
 }) {
   const { storyTitle, summary, category, date, imageUrl, appUrl, recipientEmail } = params;
-  const baseUrl = appUrl || process.env.APP_URL || 'https://ais-dev-fr56pkwwz7gvpuktggudet-684344237323.asia-southeast1.run.app';
-  const resolvedImg = imageUrl && imageUrl.startsWith('http') 
-    ? imageUrl 
-    : (imageUrl ? `${baseUrl}${imageUrl}` : 'https://i.postimg.cc/90TgPftw/Untitled-design-2026-10-13T095211-499.png');
+  const safeBaseUrl = sanitizeUrl(
+    appUrl || process.env.APP_URL || 'https://ais-dev-fr56pkwwz7gvpuktggudet-684344237323.asia-southeast1.run.app',
+    'https://ais-dev-fr56pkwwz7gvpuktggudet-684344237323.asia-southeast1.run.app'
+  );
+  const rawImg =
+    imageUrl && imageUrl.startsWith('http')
+      ? imageUrl
+      : imageUrl
+      ? `${safeBaseUrl}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`
+      : 'https://i.postimg.cc/90TgPftw/Untitled-design-2026-10-13T095211-499.png';
+  const resolvedImg = sanitizeUrl(rawImg, '');
+  const safeTitle = escapeHtml(storyTitle);
+  const safeCategory = escapeHtml(category || 'ข่าวประชาสัมพันธ์');
+  const safeDate = escapeHtml(date || 'ประกาศล่าสุด');
+  const safeRecipient = escapeHtml(recipientEmail || 'ท่านผู้ติดตาม');
+  const safeBaseUrlHtml = escapeHtml(safeBaseUrl);
+  const safeImgHtml = escapeHtml(resolvedImg);
 
   const formattedSummary = (summary || '')
     .split('\n')
     .filter(Boolean)
-    .map(p => `<p style="margin: 0 0 14px 0; line-height: 1.7; color: #334155; font-size: 15px;">${p}</p>`)
+    .map(p => `<p style="margin: 0 0 14px 0; line-height: 1.7; color: #334155; font-size: 15px;">${escapeHtml(p)}</p>`)
     .join('');
 
   return `
@@ -731,7 +964,7 @@ function generateNewsletterHtml(params: {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${storyTitle}</title>
+  <title>${safeTitle}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; -webkit-font-smoothing: antialiased;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f1f5f9; padding: 24px 12px;">
@@ -778,23 +1011,23 @@ function generateNewsletterHtml(params: {
               <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 16px;">
                 <tr>
                   <td style="background-color: #fef3c7; border: 1px solid #fde68a; border-radius: 6px; padding: 4px 12px; font-size: 12px; font-weight: 700; color: #92400e;">
-                    ${category || 'ข่าวประชาสัมพันธ์'}
+                    ${safeCategory}
                   </td>
                   <td style="padding-left: 12px; font-size: 12px; color: #64748b;">
-                    📅 ${date || 'ประกาศล่าสุด'}
+                    📅 ${safeDate}
                   </td>
                 </tr>
               </table>
 
               <!-- Main Title -->
               <h2 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 700; color: #0a1b44; line-height: 1.45;">
-                ${storyTitle}
+                ${safeTitle}
               </h2>
 
               <!-- Hero Image (if exists) -->
-              ${resolvedImg ? `
+              ${safeImgHtml ? `
               <div style="margin: 0 0 20px 0; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
-                <img src="${resolvedImg}" alt="${storyTitle}" width="100%" style="display: block; width: 100%; max-height: 280px; object-fit: cover;" />
+                <img src="${safeImgHtml}" alt="${safeTitle}" width="100%" style="display: block; width: 100%; max-height: 280px; object-fit: cover;" />
               </div>
               ` : ''}
 
@@ -807,7 +1040,7 @@ function generateNewsletterHtml(params: {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 24px 0;">
                 <tr>
                   <td align="center">
-                    <a href="${baseUrl}" target="_blank" style="display: inline-block; background: linear-gradient(135deg, #051438 0%, #1e3a8a 100%); color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 700; padding: 14px 32px; border-radius: 30px; border: 1px solid #fbbf24; box-shadow: 0 6px 16px rgba(5,20,56,0.25);">
+                    <a href="${safeBaseUrlHtml}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: linear-gradient(135deg, #051438 0%, #1e3a8a 100%); color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 700; padding: 14px 32px; border-radius: 30px; border: 1px solid #fbbf24; box-shadow: 0 6px 16px rgba(5,20,56,0.25);">
                       🌐 เปิดอ่านข่าวฉบับเต็มและดาวน์โหลดเอกสาร &rarr;
                     </a>
                   </td>
@@ -816,7 +1049,7 @@ function generateNewsletterHtml(params: {
 
               <!-- Direct link -->
               <p style="text-align: center; margin: 12px 0 0 0; font-size: 12px; color: #64748b;">
-                หรือเปิดทางบราวเซอร์: <a href="${baseUrl}" style="color: #2563eb; text-decoration: underline;">${baseUrl}</a>
+                หรือเปิดทางบราวเซอร์: <a href="${safeBaseUrlHtml}" rel="noopener noreferrer" style="color: #2563eb; text-decoration: underline;">${safeBaseUrlHtml}</a>
               </p>
             </td>
           </tr>
@@ -839,7 +1072,7 @@ function generateNewsletterHtml(params: {
                 โทรศัพท์: 0 2271 8000 | สายด่วนตรวจเงินแผ่นดิน: 1730
               </p>
               <p style="margin: 12px 0 0 0; font-size: 11px; color: #94a3b8; border-top: 1px dashed #cbd5e1; padding-top: 12px;">
-                จดหมายข่าวนี้ส่งอัตโนมัติถึง <strong>${recipientEmail || 'ท่านผู้ติดตาม'}</strong> ตามที่ได้ลงทะเบียนติดตามข่าวไว้กับ PR - SAI Thailand
+                จดหมายข่าวนี้ส่งอัตโนมัติถึง <strong>${safeRecipient}</strong> ตามที่ได้ลงทะเบียนติดตามข่าวไว้กับ PR - SAI Thailand
               </p>
             </td>
           </tr>
@@ -853,8 +1086,8 @@ function generateNewsletterHtml(params: {
   `;
 }
 
-// GET SMTP Configuration Status (Public for Admin to check without exposing passwords)
-app.get('/api/email/smtp-status', (req, res) => {
+// GET SMTP Configuration Status (Admin only, never exposes passwords)
+app.get('/api/email/smtp-status', requireAdminAuth, (req, res) => {
   try {
     const config = getSmtpConfig();
     res.json({
@@ -876,7 +1109,7 @@ app.get('/api/email/smtp-status', (req, res) => {
 });
 
 // POST Save SMTP Configuration (Admin settings)
-app.post('/api/email/save-smtp', async (req, res) => {
+app.post('/api/email/save-smtp', requireAdminAuth, async (req, res) => {
   try {
     const { service, host, port, secure, user, pass, fromName, fromEmail } = req.body;
     
@@ -941,7 +1174,7 @@ app.post('/api/email/save-smtp', async (req, res) => {
 });
 
 // POST Test Send Single Email
-app.post('/api/email/test-smtp', async (req, res) => {
+app.post('/api/email/test-smtp', requireAdminAuth, async (req, res) => {
   try {
     const { targetEmail, customConfig } = req.body;
     if (!targetEmail) {
@@ -997,7 +1230,7 @@ app.post('/api/email/test-smtp', async (req, res) => {
 });
 
 // REAL BROADCAST NEWS & SEND EMAILS TO SUBSCRIBERS
-app.post('/api/broadcast', async (req, res) => {
+app.post('/api/broadcast', requireAdminAuth, async (req, res) => {
   try {
     const { storyId, storyTitle, subject, summary, recipientCount, recipients, aiGenerated, story } = req.body;
     const broadcasts = (currentData as any).newsBroadcasts || [];
@@ -1115,17 +1348,19 @@ app.post('/api/broadcast', async (req, res) => {
   }
 });
 
-// Audio Proxy & Streaming Endpoint
-// Resolves Google Drive links, Dropbox, and web audio streams without CORS / 403 blocks
-app.get('/api/audio-proxy', async (req, res) => {
+// Audio Proxy & Streaming Endpoint (Hardened with strict host allowlist, timeout & size limit)
+app.get('/api/audio-proxy', audioProxyLimiter, async (req, res) => {
   try {
     const rawUrl = ((req.query.url as string) || '').trim();
-    const driveId = ((req.query.id as string) || '').trim();
+    const rawDriveId = ((req.query.id as string) || '').trim();
 
     let targetUrl = rawUrl;
-    let fileId = driveId;
+    let fileId = /^[a-zA-Z0-9_-]{10,120}$/.test(rawDriveId) ? rawDriveId : '';
 
     if (!fileId && targetUrl) {
+      if (!isAllowedAudioUrl(targetUrl)) {
+        return res.status(400).json({ error: 'Audio source host is not allowed' });
+      }
       const match =
         targetUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
         targetUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
@@ -1137,15 +1372,24 @@ app.get('/api/audio-proxy', async (req, res) => {
     }
 
     if (fileId) {
-      targetUrl = `https://drive.usercontent.google.com/download?id=${fileId}&export=download&authuser=0`;
-    } else if (targetUrl.includes('dropbox.com')) {
-      targetUrl = targetUrl
-        .replace('?dl=0', '?dl=1')
-        .replace('www.dropbox.com', 'dl.dropboxusercontent.com');
+      targetUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&authuser=0`;
+    } else if (targetUrl) {
+      const parsed = new URL(targetUrl);
+      if (parsed.hostname === 'dropbox.com' || parsed.hostname === 'www.dropbox.com') {
+        parsed.hostname = 'dl.dropboxusercontent.com';
+        if (parsed.searchParams.get('dl') === '0') {
+          parsed.searchParams.set('dl', '1');
+        }
+        targetUrl = parsed.toString();
+      }
     }
 
     if (!targetUrl) {
-      return res.redirect('https://cdn.freesound.org/previews/612/612095_5674468-lq.mp3');
+      return res.redirect(FALLBACK_AUDIO_URL);
+    }
+
+    if (!isAllowedAudioUrl(targetUrl)) {
+      return res.status(400).json({ error: 'Audio source host is not allowed' });
     }
 
     const headers: Record<string, string> = {
@@ -1160,6 +1404,7 @@ app.get('/api/audio-proxy', async (req, res) => {
     let response = await fetch(targetUrl, {
       headers,
       redirect: 'follow',
+      signal: AbortSignal.timeout(15000),
     });
 
     // Check if Google Drive returned an interstitial virus scan warning page
@@ -1168,13 +1413,17 @@ app.get('/api/audio-proxy', async (req, res) => {
       const htmlText = await response.text();
       const confirmMatch = htmlText.match(/confirm=([0-9a-zA-Z_]+)/);
       const confirmToken = confirmMatch ? confirmMatch[1] : 't';
-      const retryUrl = `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=${confirmToken}`;
-      response = await fetch(retryUrl, { headers, redirect: 'follow' });
+      const retryUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=${encodeURIComponent(confirmToken)}`;
+      response = await fetch(retryUrl, { headers, redirect: 'follow', signal: AbortSignal.timeout(15000) });
     }
 
     if (!response.ok && response.status !== 206) {
-      console.warn(`Audio proxy upstream status ${response.status} for ${targetUrl}, redirecting to ambient fallback`);
-      return res.redirect('https://cdn.freesound.org/previews/612/612095_5674468-lq.mp3');
+      return res.redirect(FALLBACK_AUDIO_URL);
+    }
+
+    const upstreamLen = Number(response.headers.get('content-length') || '0');
+    if (upstreamLen > MAX_AUDIO_PROXY_BYTES) {
+      return res.status(413).json({ error: 'Audio file exceeds allowed size limit' });
     }
 
     res.status(response.status);
@@ -1186,26 +1435,52 @@ app.get('/api/audio-proxy', async (req, res) => {
     if (!res.getHeader('content-type') || (res.getHeader('content-type') as string).includes('text/html')) {
       res.setHeader('Content-Type', 'audio/mpeg');
     }
-    res.setHeader('Access-Control-Allow-Origin', '*');
 
     if (response.body) {
-      Readable.fromWeb(response.body as any).pipe(res);
+      let transferred = 0;
+      const nodeStream = Readable.fromWeb(response.body as any);
+      nodeStream.on('data', (chunk: Buffer) => {
+        transferred += chunk.length;
+        if (transferred > MAX_AUDIO_PROXY_BYTES) {
+          nodeStream.destroy(new Error('Audio stream exceeded size limit'));
+        }
+      });
+      nodeStream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(413).end();
+        } else {
+          res.end();
+        }
+      });
+      nodeStream.pipe(res);
     } else {
       res.end();
     }
   } catch (error: any) {
-    console.error('Audio proxy error:', error);
-    res.redirect('https://cdn.freesound.org/previews/612/612095_5674468-lq.mp3');
+    console.error('Audio proxy error:', error?.message || error);
+    if (!res.headersSent) {
+      res.redirect(FALLBACK_AUDIO_URL);
+    } else {
+      res.end();
+    }
   }
 });
 
 // Audio URL Validation Endpoint
-app.get('/api/audio-check', async (req, res) => {
+app.get('/api/audio-check', audioProxyLimiter, async (req, res) => {
   const url = ((req.query.url as string) || '').trim();
   if (!url) return res.json({ ok: false, message: 'กรุณาระบุลิงก์เพลง' });
 
+  if (!isAllowedAudioUrl(url)) {
+    return res.status(400).json({
+      ok: false,
+      message: 'รองรับเฉพาะลิงก์เสียง HTTPS จาก Google Drive, Dropbox หรือ Freesound เท่านั้น',
+    });
+  }
+
   try {
-    const isDrive = url.includes('drive.google.com') || url.includes('docs.google.com');
+    const parsed = new URL(url);
+    const isDrive = parsed.hostname === 'drive.google.com' || parsed.hostname === 'docs.google.com';
     let fileId = '';
     if (isDrive) {
       const match =
@@ -1220,12 +1495,12 @@ app.get('/api/audio-check', async (req, res) => {
       ok: true,
       isDrive,
       fileId,
-      streamUrl: fileId ? `/api/audio-proxy?id=${fileId}` : `/api/audio-proxy?url=${encodeURIComponent(url)}`,
+      streamUrl: fileId ? `/api/audio-proxy?id=${encodeURIComponent(fileId)}` : `/api/audio-proxy?url=${encodeURIComponent(url)}`,
       message: fileId
         ? `พบ Google Drive File ID (${fileId}) พร้อมเชื่อมต่อสตรีมเสียงความคมชัดสูง`
         : isDrive
         ? 'เป็นลิงก์ Google Drive หน้าหลัก ระบบจะสตรีมเพลงบรรเลงประชาสัมพันธ์ สตง. ให้ทันที'
-        : 'เป็นลิงก์เสียงภายนอก พร้อมสตรีมผ่าน Audio Proxy',
+        : 'เป็นลิงก์เสียงภายนอกที่ได้รับอนุญาต พร้อมสตรีมผ่าน Audio Proxy',
     });
   } catch (err: any) {
     res.json({ ok: false, message: err.message });
@@ -1233,8 +1508,8 @@ app.get('/api/audio-check', async (req, res) => {
 });
 
 // Gemini AI Chat Endpoint
-app.post('/api/chat', async (req, res) => {
-  const { message, history } = req.body;
+app.post('/api/chat', chatLimiter, async (req, res) => {
+  const { message } = req.body || {};
   if (!message || typeof message !== 'string') {
     return res.status(400).json({ error: 'Message is required' });
   }
@@ -1334,7 +1609,7 @@ ${timelineContext}
 });
 
 // Gemini TTS Endpoint
-app.post('/api/tts', async (req, res) => {
+app.post('/api/tts', ttsLimiter, async (req, res) => {
   const { text } = req.body;
   if (!text || typeof text !== 'string') {
     return res.status(400).json({ error: 'Text is required' });
@@ -1388,7 +1663,7 @@ app.post('/api/tts', async (req, res) => {
 
 // AI Smart News Broadcast Recommendation Endpoint
 // วิเคราะห์ความเชื่อมโยงของผู้ติดตาม (ว่าติดตามจากข่าวไหน) และนำเสนออีเมลกลุ่มเป้าหมาย พร้อมร่างจดหมายข่าวอัจฉริยะ
-app.post('/api/ai/recommend-news-broadcast', async (req, res) => {
+app.post('/api/ai/recommend-news-broadcast', requireAdminAuth, aiAdminLimiter, async (req, res) => {
   const { story, subscribers } = req.body;
   if (!story || !story.title) {
     return res.status(400).json({ error: 'Story title is required' });
@@ -1527,35 +1802,46 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 }
 app.use('/uploads', express.static(UPLOADS_DIR));
 
-// 1. Upload Cover Image from Local Computer/Device
-app.post('/api/upload-cover', (req, res) => {
+// 1. Upload Cover Image from Local Computer/Device (Admin only, strict extension + size + path checks)
+app.post('/api/upload-cover', requireAdminAuth, (req, res) => {
   try {
-    const { imageBase64, filename } = req.body;
-    if (!imageBase64) {
+    const { imageBase64, filename } = req.body || {};
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
       return res.status(400).json({ error: 'ไม่พบข้อมูลรูปภาพ (imageBase64 required)' });
     }
 
-    // Parse base64 header
-    const matches = imageBase64.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
-    let ext = 'jpg';
-    let base64Data = imageBase64;
-
-    if (matches && matches.length === 3) {
-      ext = matches[1] === 'jpeg' ? 'jpg' : matches[1];
-      base64Data = matches[2];
+    // Parse and validate base64 image header (block SVG and non-image MIME types)
+    const matches = imageBase64.match(/^data:image\/(jpeg|jpg|png|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (!matches || matches.length !== 3) {
+      return res.status(400).json({ error: 'รองรับเฉพาะไฟล์ภาพ JPG, PNG, WebP หรือ GIF เท่านั้น' });
     }
 
-    const cleanName = (filename || 'cover').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 30);
-    const savedFileName = `cover_${Date.now()}_${cleanName}.${ext}`;
-    const filePath = path.join(UPLOADS_DIR, savedFileName);
+    const rawExt = matches[1].toLowerCase();
+    const ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+    if (!ALLOWED_UPLOAD_EXTS.has(ext)) {
+      return res.status(400).json({ error: 'ชนิดไฟล์รูปภาพไม่ได้รับอนุญาต' });
+    }
 
-    fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
+    const buffer = Buffer.from(matches[2], 'base64');
+    if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+      return res.status(413).json({ error: 'ขนาดไฟล์รูปภาพต้องไม่เกิน 5 MB' });
+    }
+
+    const cleanName = (typeof filename === 'string' ? filename : 'cover').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 30) || 'cover';
+    const savedFileName = `cover_${Date.now()}_${cleanName}.${ext}`;
+    const uploadsRoot = path.resolve(UPLOADS_DIR);
+    const filePath = path.resolve(uploadsRoot, savedFileName);
+    if (!filePath.startsWith(uploadsRoot + path.sep)) {
+      return res.status(400).json({ error: 'ชื่อไฟล์ไม่ถูกต้อง' });
+    }
+
+    fs.writeFileSync(filePath, buffer);
 
     res.json({
       success: true,
       imageUrl: `/uploads/${savedFileName}`,
       filename: savedFileName,
-      sizeBytes: base64Data.length * 0.75
+      sizeBytes: buffer.length
     });
   } catch (err: any) {
     console.error('Upload cover error:', err);
@@ -1564,7 +1850,7 @@ app.post('/api/upload-cover', (req, res) => {
 });
 
 // 2. High-Quality AI Cover Image Generator (Gemini 3.1 Flash Lite Image)
-app.post('/api/ai/generate-cover', async (req, res) => {
+app.post('/api/ai/generate-cover', requireAdminAuth, aiAdminLimiter, async (req, res) => {
   try {
     const { prompt, storyTitle, subtitle, category, style, aspectRatio = '16:9' } = req.body;
 
@@ -1664,35 +1950,117 @@ app.get(['/healthz', '/api/health'], (req, res) => {
   res.status(200).json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString() });
 });
 
-// Setup Vite or Static Serving
+// Setup Vite or Static Serving (supports isolated dist-public / dist-admin builds)
 async function startServer() {
-  const distPath = path.join(__dirname, 'dist');
-  const distIndexExists = fs.existsSync(path.join(distPath, 'index.html'));
-  const isProduction = process.env.NODE_ENV === 'production' && distIndexExists;
+  const serveTarget = process.env.SERVE_TARGET; // 'public' | 'admin' | undefined (unified preview)
+  const distPublicPath = path.join(__dirname, 'dist-public');
+  const distAdminPath = path.join(__dirname, 'dist-admin');
+  const legacyDistPath = path.join(__dirname, 'dist');
+
+  const publicExists = fs.existsSync(path.join(distPublicPath, 'index.html'));
+  const adminExists = fs.existsSync(path.join(distAdminPath, 'index.html'));
+  const legacyExists = fs.existsSync(path.join(legacyDistPath, 'index.html'));
+
+  const isProduction =
+    process.env.NODE_ENV === 'production' && (publicExists || adminExists || legacyExists);
 
   let viteServerPromise: Promise<any> | null = null;
 
   if (isProduction) {
-    app.use(
-      express.static(distPath, {
-        index: false,
-        maxAge: '1y',
-        immutable: true,
-        setHeaders: (res, filePath) => {
-          if (filePath.endsWith('.html')) {
+    const staticOpts = {
+      index: false,
+      maxAge: '1y',
+      immutable: true,
+      setHeaders: (res: Response, filePath: string) => {
+        if (filePath.endsWith('.webmanifest')) {
+          res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        } else if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        }
+      },
+    };
+
+    if (serveTarget === 'admin' && adminExists) {
+      app.use(express.static(distAdminPath, staticOpts));
+      app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.sendFile(path.join(distAdminPath, 'index.html'));
+      });
+    } else if (serveTarget === 'public' && publicExists) {
+      app.use(express.static(distPublicPath, staticOpts));
+      app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.sendFile(path.join(distPublicPath, 'index.html'));
+      });
+    } else {
+      const rootDist = publicExists ? distPublicPath : legacyDistPath;
+      if (adminExists) {
+        app.get('/admin', (_req, res) => res.redirect(301, '/admin/'));
+        app.use('/admin', express.static(distAdminPath, staticOpts));
+        app.get(['/admin/', '/admin/index.html', '/admin.html'], (_req, res) => {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          res.sendFile(path.join(distAdminPath, 'index.html'));
+        });
+      }
+      app.use(express.static(rootDist, staticOpts));
+      app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.sendFile(path.join(rootDist, 'index.html'));
+      });
+    }
+  } else {
+    // Serve Admin-only PWA assets under /admin/* in dev mode (zero interference with public /)
+    const adminPwaDir = path.join(__dirname, 'admin-pwa');
+    const adminPwaAssetMap: Record<string, { file: string; contentType: string; noCache?: boolean }> = {
+      '/admin/manifest.webmanifest': {
+        file: 'manifest.webmanifest',
+        contentType: 'application/manifest+json; charset=utf-8',
+        noCache: true,
+      },
+      '/admin/sw.js': {
+        file: 'dev-sw.js',
+        contentType: 'application/javascript; charset=utf-8',
+        noCache: true,
+      },
+      '/admin/pwa-192x192.png': { file: 'pwa-192x192.png', contentType: 'image/png' },
+      '/admin/pwa-512x512.png': { file: 'pwa-512x512.png', contentType: 'image/png' },
+      '/admin/pwa-maskable-512x512.png': {
+        file: 'pwa-maskable-512x512.png',
+        contentType: 'image/png',
+      },
+      '/admin/apple-touch-icon.png': { file: 'apple-touch-icon.png', contentType: 'image/png' },
+      '/admin/icon.svg': { file: 'icon.svg', contentType: 'image/svg+xml' },
+    };
+
+    app.use((req, res, next) => {
+      const cleanPath = req.path;
+      const mapped = adminPwaAssetMap[cleanPath];
+      if (mapped) {
+        const filePath = path.join(adminPwaDir, mapped.file);
+        if (fs.existsSync(filePath)) {
+          res.setHeader('Content-Type', mapped.contentType);
+          if (mapped.noCache) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
           }
-        },
-      })
-    );
-    app.get('*', (req, res) => {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.sendFile(path.join(distPath, 'index.html'));
+          return res.sendFile(filePath);
+        }
+      }
+      if (cleanPath === '/admin') {
+        const qIdx = req.url.indexOf('?');
+        const qs = qIdx !== -1 ? req.url.slice(qIdx) : '';
+        return res.redirect(302, '/admin/' + qs);
+      }
+      return next();
     });
-  } else {
+
     // Attach lazy Vite middleware immediately while httpServer starts listening fast
     app.use(async (req, res, next) => {
       if (!viteServerPromise) return next();
+      if (req.url === '/admin/' || req.url.startsWith('/admin/?')) {
+        const qIdx = req.url.indexOf('?');
+        req.url = '/admin.html' + (qIdx !== -1 ? req.url.slice(qIdx) : '');
+      }
       try {
         const vite = await viteServerPromise;
         return vite.middlewares(req, res, next);

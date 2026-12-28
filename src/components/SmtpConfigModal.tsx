@@ -17,6 +17,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { playDigitalSound } from '../utils/audioEffects';
+import { getAdminAuthHeaders } from '../firebase';
 
 interface SmtpConfigModalProps {
   isOpen: boolean;
@@ -61,7 +62,8 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({
   const loadSmtpStatus = async () => {
     try {
       setIsLoading(true);
-      const res = await fetch('/api/email/smtp-status');
+      const authHeaders = await getAdminAuthHeaders();
+      const res = await fetch('/api/email/smtp-status', { headers: authHeaders });
       if (res.ok) {
         const data = await res.json();
         setCurrentSmtpStatus(data);
@@ -113,9 +115,10 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({
       setStatusMessage(null);
       playDigitalSound('select');
 
+      const authHeaders = await getAdminAuthHeaders();
       const res = await fetch('/api/email/save-smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           service: provider,
           host,
@@ -179,9 +182,10 @@ export const SmtpConfigModal: React.FC<SmtpConfigModalProps> = ({
       setStatusMessage(null);
       playDigitalSound('select');
 
+      const authHeaders = await getAdminAuthHeaders();
       const res = await fetch('/api/email/test-smtp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           targetEmail: recipient,
           customConfig: user && pass ? {

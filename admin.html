@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>PR - SAI Thailand Admin | ระบบจัดการข้อมูลผู้ดูแล</title>
+    <meta name="description" content="ระบบจัดการข้อมูลข่าวสาร คลังสื่อ และประชาสัมพันธ์องค์กร สำหรับผู้ดูแลระบบที่ได้รับอนุญาตเท่านั้น" />
+    <meta name="theme-color" content="#09244F" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="SAI Admin" />
+    <meta name="application-name" content="SAI Admin" />
+    <meta name="msapplication-TileColor" content="#09244F" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./pwa-192x192.png" />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://i.postimg.cc" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          root.classList.add('theme-clean');
+          root.classList.remove('dark', 'theme-royal');
+          root.style.colorScheme = 'light';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[var(--surface-bg)] text-[var(--ink-body)] font-sans antialiased overflow-x-clip min-h-screen selection:bg-[#3E6AE1]/20 selection:text-[var(--ink-heading)]">
+    <div id="root"></div>
+    <script type="module" src="/src/admin-main.tsx"></script>
+  </body>
+</html>

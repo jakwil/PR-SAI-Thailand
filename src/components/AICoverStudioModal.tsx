@@ -11,6 +11,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { playDigitalSound } from '../utils/audioEffects';
+import { getAdminAuthHeaders } from '../firebase';
 
 interface AICoverStudioModalProps {
   isOpen: boolean;
@@ -85,9 +86,10 @@ export const AICoverStudioModal: React.FC<AICoverStudioModalProps> = ({
       setGenerationNote(null);
       playDigitalSound('select');
 
+      const authHeaders = await getAdminAuthHeaders();
       const res = await fetch('/api/ai/generate-cover', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           prompt: prompt.trim(),
           storyTitle,
