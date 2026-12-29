@@ -431,10 +431,11 @@ export const PublishedWorksSection: React.FC<PublishedWorksSectionProps> = ({
         {/* Section Title + Sync/Retry */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-7">
           <h2
-            className="text-[28px] leading-[40px] md:text-[40px] md:leading-[52px] font-medium text-[var(--text-heading)] [text-shadow:0_2px_8px_rgba(15,23,42,0.20)] dark:[text-shadow:0_2px_10px_rgba(0,0,0,0.65)]"
+            className="text-[19px] leading-[27px] sm:text-[28px] sm:leading-[38px] md:text-[40px] md:leading-[52px] font-medium text-[var(--text-heading)] [text-shadow:0_2px_8px_rgba(15,23,42,0.20)] dark:[text-shadow:0_2px_10px_rgba(0,0,0,0.65)]"
             title="คลังสื่อดิจิทัล สำนักประชาสัมพันธ์และสื่อสารองค์กร"
           >
-            คลังสื่อดิจิทัล สำนักประชาสัมพันธ์และสื่อสารองค์กร
+            <span className="block sm:inline">คลังสื่อดิจิทัล</span>{' '}
+            <span className="block sm:inline">สำนักประชาสัมพันธ์และสื่อสารองค์กร</span>
           </h2>
 
           {isSyncing && (

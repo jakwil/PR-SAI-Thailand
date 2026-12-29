@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Maximize2,
   Calendar,
   Clock,
@@ -40,6 +42,30 @@ export const BuildingIncidentSection: React.FC<BuildingIncidentSectionProps> = (
   const hasUserInteractedRef = useRef(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+  const [expandedMobileMilestones, setExpandedMobileMilestones] = useState<Record<string, boolean>>({});
+
+  const toggleMobileMilestone = (id: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    playDigitalSound('click');
+    setExpandedMobileMilestones((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  const handleToggleAllMobileMilestones = () => {
+    playDigitalSound('click');
+    const allExpanded = timeline.length > 0 && timeline.every((item) => expandedMobileMilestones[item.id]);
+    if (allExpanded) {
+      setExpandedMobileMilestones({});
+    } else {
+      const next: Record<string, boolean> = {};
+      timeline.forEach((item) => {
+        next[item.id] = true;
+      });
+      setExpandedMobileMilestones(next);
+    }
+  };
 
   const updateScrollEdges = () => {
     const container = scrollContainerRef.current;
@@ -314,9 +340,17 @@ export const BuildingIncidentSection: React.FC<BuildingIncidentSectionProps> = (
   return (
     <section
       id="incident-timeline"
-      className="relative w-full py-14 md:py-24 scroll-mt-14 bg-[var(--surface-alt)] border-t-[4px] border-t-[#C5A059] dark:border-t-[#D4B46A] border-b border-[var(--border-default)] shadow-[inset_0_1px_0_rgba(245,228,184,0.8),inset_0_6px_18px_-10px_rgba(184,144,62,0.35)] text-[var(--text-body)]"
+      className="relative w-full py-14 md:py-24 scroll-mt-14 bg-[var(--surface-alt)] border-t-[4px] border-t-[#C5A059] dark:border-t-[#D4B46A] border-b border-[var(--border-default)] shadow-[inset_0_1px_0_rgba(245,228,184,0.8),inset_0_6px_18px_-10px_rgba(184,144,62,0.35)] text-[var(--text-body)] overflow-hidden"
     >
-      <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-12">
+      {/* Lightweight background city skyline overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-22 dark:opacity-15 bg-repeat-x bg-bottom"
+        style={{
+          backgroundImage: 'url("/assets/images/timeline_bg_city.png")',
+          backgroundSize: 'auto 220px',
+        }}
+      />
+      <div className="relative z-10 w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-12">
         {/* Section Heading */}
         <div className="mb-10 md:mb-12">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[4px] bg-white dark:bg-[#171A20] border border-[#D4B46A] shadow-[0_2px_8px_rgba(15,23,42,0.08)] mb-4">
@@ -331,100 +365,100 @@ export const BuildingIncidentSection: React.FC<BuildingIncidentSectionProps> = (
           <div className="mt-4 h-[3px] w-24 rounded-full bg-gradient-to-r from-[#B8903E] via-[#D4B46A] to-transparent" aria-hidden="true" />
         </div>
 
-        {/* 4 Key Statistics — restrained, color-coded Dashboard KPI cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 mb-12 md:mb-16">
+        {/* 4 Key Statistics — restrained, color-coded Dashboard KPI cards (2 columns on mobile, 50% compact size) */}
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5 mb-8 sm:mb-12 md:mb-16">
           {/* Stat 1 — Blue (Duration) */}
-          <div className="relative flex flex-col justify-between rounded-[8px] border border-[#DCE5F9] dark:border-[#24324D] bg-[#F4F7FE] dark:bg-[#101726] p-5 shadow-[0_4px_14px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)] transition-shadow duration-200 overflow-hidden">
-            <span className="absolute top-0 left-0 right-0 h-[3px] bg-[#3E6AE1]" aria-hidden="true" />
+          <div className="relative flex flex-col justify-between rounded-[6px] sm:rounded-[8px] border border-[#DCE5F9] dark:border-[#24324D] bg-[#F4F7FE] dark:bg-[#101726] p-2.5 sm:p-5 shadow-[0_2px_8px_rgba(15,23,42,0.05)] sm:shadow-[0_4px_14px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)] transition-shadow duration-200 overflow-hidden">
+            <span className="absolute top-0 left-0 right-0 h-[2px] sm:h-[3px] bg-[#3E6AE1]" aria-hidden="true" />
             <div>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[14px] font-medium text-[#2E467A] dark:text-[#BFD1FA]">
+              <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-1.5 sm:mb-3">
+                <span className="text-[11px] sm:text-[14px] font-medium text-[#2E467A] dark:text-[#BFD1FA] truncate">
                   ระยะเวลาติดตาม
                 </span>
-                <span className="w-8 h-8 rounded-[6px] bg-[#E5ECFC] dark:bg-[#1C2A47] text-[#3E6AE1] dark:text-[#7DA2F5] flex items-center justify-center shrink-0">
-                  <Clock className="w-4 h-4" strokeWidth={1.75} />
+                <span className="w-5 h-5 sm:w-8 sm:h-8 rounded-[4px] sm:rounded-[6px] bg-[#E5ECFC] dark:bg-[#1C2A47] text-[#3E6AE1] dark:text-[#7DA2F5] flex items-center justify-center shrink-0">
+                  <Clock className="w-3 h-3 sm:w-4 sm:h-4" strokeWidth={1.75} />
                 </span>
               </div>
-              <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-[36px] md:text-[42px] leading-none font-medium text-[#1E3A8A] dark:text-[#93B4FA] tabular-nums">
+              <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
+                <span className="text-[20px] sm:text-[36px] md:text-[42px] leading-none font-medium text-[#1E3A8A] dark:text-[#93B4FA] tabular-nums">
                   {trackingDaysCount.toLocaleString('en-US')}
                 </span>
-                <span className="text-[15px] font-medium text-[#475569] dark:text-[#94A3B8]">วัน</span>
+                <span className="text-[10px] sm:text-[15px] font-medium text-[#475569] dark:text-[#94A3B8]">วัน</span>
               </div>
             </div>
-            <p className="text-[13px] leading-[20px] text-[#52607A] dark:text-[#9AA8C2] mt-3 pt-3 border-t border-[#DCE5F9] dark:border-[#24324D]">
+            <p className="text-[10px] leading-[14px] sm:text-[13px] sm:leading-[20px] text-[#52607A] dark:text-[#9AA8C2] mt-1.5 pt-1.5 sm:mt-3 sm:pt-3 border-t border-[#DCE5F9] dark:border-[#24324D] line-clamp-2">
               นับตั้งแต่เหตุ 28 มี.ค. 2568 (คำนวณอัตโนมัติทุกวัน)
             </p>
           </div>
 
           {/* Stat 2 — Emerald (Compensation & Relief) */}
-          <div className="relative flex flex-col justify-between rounded-[8px] border border-[#D4EAE0] dark:border-[#1E3A30] bg-[#F2FAF6] dark:bg-[#0D1D18] p-5 shadow-[0_4px_14px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)] transition-shadow duration-200 overflow-hidden">
-            <span className="absolute top-0 left-0 right-0 h-[3px] bg-[#0F9D6E]" aria-hidden="true" />
+          <div className="relative flex flex-col justify-between rounded-[6px] sm:rounded-[8px] border border-[#D4EAE0] dark:border-[#1E3A30] bg-[#F2FAF6] dark:bg-[#0D1D18] p-2.5 sm:p-5 shadow-[0_2px_8px_rgba(15,23,42,0.05)] sm:shadow-[0_4px_14px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)] transition-shadow duration-200 overflow-hidden">
+            <span className="absolute top-0 left-0 right-0 h-[2px] sm:h-[3px] bg-[#0F9D6E]" aria-hidden="true" />
             <div>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[14px] font-medium text-[#1E5C46] dark:text-[#A7E6CE]">
+              <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-1.5 sm:mb-3">
+                <span className="text-[11px] sm:text-[14px] font-medium text-[#1E5C46] dark:text-[#A7E6CE] truncate">
                   เงินเยียวยาและช่วยเหลือ
                 </span>
-                <span className="w-8 h-8 rounded-[6px] bg-[#DDF2E8] dark:bg-[#163329] text-[#0F9D6E] dark:text-[#5CD3A8] flex items-center justify-center shrink-0">
-                  <HeartHandshake className="w-4 h-4" strokeWidth={1.75} />
+                <span className="w-5 h-5 sm:w-8 sm:h-8 rounded-[4px] sm:rounded-[6px] bg-[#DDF2E8] dark:bg-[#163329] text-[#0F9D6E] dark:text-[#5CD3A8] flex items-center justify-center shrink-0">
+                  <HeartHandshake className="w-3 h-3 sm:w-4 sm:h-4" strokeWidth={1.75} />
                 </span>
               </div>
-              <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-[36px] md:text-[42px] leading-none font-medium text-[#0B7351] dark:text-[#6EE7B7] tabular-nums">
+              <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
+                <span className="text-[20px] sm:text-[36px] md:text-[42px] leading-none font-medium text-[#0B7351] dark:text-[#6EE7B7] tabular-nums">
                   242.66
                 </span>
-                <span className="text-[15px] font-medium text-[#475569] dark:text-[#94A3B8]">ล้านบาท</span>
+                <span className="text-[10px] sm:text-[15px] font-medium text-[#475569] dark:text-[#94A3B8]">ล้านบาท</span>
               </div>
             </div>
-            <p className="text-[13px] leading-[20px] text-[#4C665B] dark:text-[#93B5A6] mt-3 pt-3 border-t border-[#D4EAE0] dark:border-[#1E3A30]">
+            <p className="text-[10px] leading-[14px] sm:text-[13px] sm:leading-[20px] text-[#4C665B] dark:text-[#93B5A6] mt-1.5 pt-1.5 sm:mt-3 sm:pt-3 border-t border-[#D4EAE0] dark:border-[#1E3A30] line-clamp-2">
               ยอดรวมเบื้องต้น ณ 15 ต.ค. 2569
             </p>
           </div>
 
           {/* Stat 3 — Amber (Defendants) */}
-          <div className="relative flex flex-col justify-between rounded-[8px] border border-[#EDE0C4] dark:border-[#3D311B] bg-[#FCF8F0] dark:bg-[#1E180F] p-5 shadow-[0_4px_14px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)] transition-shadow duration-200 overflow-hidden">
-            <span className="absolute top-0 left-0 right-0 h-[3px] bg-[#C9820C]" aria-hidden="true" />
+          <div className="relative flex flex-col justify-between rounded-[6px] sm:rounded-[8px] border border-[#EDE0C4] dark:border-[#3D311B] bg-[#FCF8F0] dark:bg-[#1E180F] p-2.5 sm:p-5 shadow-[0_2px_8px_rgba(15,23,42,0.05)] sm:shadow-[0_4px_14px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)] transition-shadow duration-200 overflow-hidden">
+            <span className="absolute top-0 left-0 right-0 h-[2px] sm:h-[3px] bg-[#C9820C]" aria-hidden="true" />
             <div>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[14px] font-medium text-[#7A5110] dark:text-[#F5D693]">
+              <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-1.5 sm:mb-3">
+                <span className="text-[11px] sm:text-[14px] font-medium text-[#7A5110] dark:text-[#F5D693] truncate">
                   ผู้ถูกฟ้องคดีอาญา
                 </span>
-                <span className="w-8 h-8 rounded-[6px] bg-[#F5E9CE] dark:bg-[#332714] text-[#B87308] dark:text-[#F5BC52] flex items-center justify-center shrink-0">
-                  <Scale className="w-4 h-4" strokeWidth={1.75} />
+                <span className="w-5 h-5 sm:w-8 sm:h-8 rounded-[4px] sm:rounded-[6px] bg-[#F5E9CE] dark:bg-[#332714] text-[#B87308] dark:text-[#F5BC52] flex items-center justify-center shrink-0">
+                  <Scale className="w-3 h-3 sm:w-4 sm:h-4" strokeWidth={1.75} />
                 </span>
               </div>
-              <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-[36px] md:text-[42px] leading-none font-medium text-[#9A5D06] dark:text-[#FCD34D] tabular-nums">
+              <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
+                <span className="text-[20px] sm:text-[36px] md:text-[42px] leading-none font-medium text-[#9A5D06] dark:text-[#FCD34D] tabular-nums">
                   23
                 </span>
-                <span className="text-[15px] font-medium text-[#475569] dark:text-[#94A3B8]">ราย</span>
+                <span className="text-[10px] sm:text-[15px] font-medium text-[#475569] dark:text-[#94A3B8]">ราย</span>
               </div>
             </div>
-            <p className="text-[13px] leading-[20px] text-[#6E5C3E] dark:text-[#B8A789] mt-3 pt-3 border-t border-[#EDE0C4] dark:border-[#3D311B]">
+            <p className="text-[10px] leading-[14px] sm:text-[13px] sm:leading-[20px] text-[#6E5C3E] dark:text-[#B8A789] mt-1.5 pt-1.5 sm:mt-3 sm:pt-3 border-t border-[#EDE0C4] dark:border-[#3D311B] line-clamp-2">
               ศาลอาญารับฟ้องแล้ว อยู่ระหว่างสืบพยาน
             </p>
           </div>
 
           {/* Stat 4 — Slate Rose (Tracked Cases) */}
-          <div className="relative flex flex-col justify-between rounded-[8px] border border-[#EED8D8] dark:border-[#3F2326] bg-[#FCF4F4] dark:bg-[#201314] p-5 shadow-[0_4px_14px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)] transition-shadow duration-200 overflow-hidden">
-            <span className="absolute top-0 left-0 right-0 h-[3px] bg-[#C23B3B]" aria-hidden="true" />
+          <div className="relative flex flex-col justify-between rounded-[6px] sm:rounded-[8px] border border-[#EED8D8] dark:border-[#3F2326] bg-[#FCF4F4] dark:bg-[#201314] p-2.5 sm:p-5 shadow-[0_2px_8px_rgba(15,23,42,0.05)] sm:shadow-[0_4px_14px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)] transition-shadow duration-200 overflow-hidden">
+            <span className="absolute top-0 left-0 right-0 h-[2px] sm:h-[3px] bg-[#C23B3B]" aria-hidden="true" />
             <div>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[14px] font-medium text-[#7A2A2A] dark:text-[#F5B8B8]">
+              <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-1.5 sm:mb-3">
+                <span className="text-[11px] sm:text-[14px] font-medium text-[#7A2A2A] dark:text-[#F5B8B8] truncate">
                   คดีที่ติดตาม
                 </span>
-                <span className="w-8 h-8 rounded-[6px] bg-[#F5DFDF] dark:bg-[#351B1E] text-[#B83232] dark:text-[#F07C7C] flex items-center justify-center shrink-0">
-                  <FileText className="w-4 h-4" strokeWidth={1.75} />
+                <span className="w-5 h-5 sm:w-8 sm:h-8 rounded-[4px] sm:rounded-[6px] bg-[#F5DFDF] dark:bg-[#351B1E] text-[#B83232] dark:text-[#F07C7C] flex items-center justify-center shrink-0">
+                  <FileText className="w-3 h-3 sm:w-4 sm:h-4" strokeWidth={1.75} />
                 </span>
               </div>
-              <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-[36px] md:text-[42px] leading-none font-medium text-[#9B2222] dark:text-[#FCA5A5] tabular-nums">
+              <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
+                <span className="text-[20px] sm:text-[36px] md:text-[42px] leading-none font-medium text-[#9B2222] dark:text-[#FCA5A5] tabular-nums">
                   3
                 </span>
-                <span className="text-[15px] font-medium text-[#475569] dark:text-[#94A3B8]">คดี</span>
+                <span className="text-[10px] sm:text-[15px] font-medium text-[#475569] dark:text-[#94A3B8]">คดี</span>
               </div>
             </div>
-            <p className="text-[13px] leading-[20px] text-[#6E4B4B] dark:text-[#C29B9B] mt-3 pt-3 border-t border-[#EED8D8] dark:border-[#3F2326]">
+            <p className="text-[10px] leading-[14px] sm:text-[13px] sm:leading-[20px] text-[#6E4B4B] dark:text-[#C29B9B] mt-1.5 pt-1.5 sm:mt-3 sm:pt-3 border-t border-[#EED8D8] dark:border-[#3F2326] line-clamp-2">
               อาญา / นอมินี (ศาลชั้นต้นพิพากษาแล้ว) / ป.ป.ช. (ไต่สวน)
             </p>
           </div>
@@ -736,11 +770,17 @@ export const BuildingIncidentSection: React.FC<BuildingIncidentSectionProps> = (
 
         {/* Vertical Connected Block Timeline (Mobile) */}
         <div className="block sm:hidden">
-          <div className="mb-4 px-3.5 py-2.5 rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-bg)] shadow-[0_2px_8px_rgba(15,23,42,0.05)] text-[13px] flex items-center justify-between gap-2">
-            <span className="font-medium text-[var(--text-heading)]">
-              เลื่อนลงเพื่อดูเหตุการณ์ครบทั้ง {timeline.length} ช่วง
+          <div className="mb-3.5 px-3 py-2 rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-bg)] shadow-[0_2px_8px_rgba(15,23,42,0.05)] text-[12px] flex items-center justify-between gap-2">
+            <span className="font-medium text-[var(--text-heading)] truncate">
+              Timeline {timeline.length} ช่วง (กดลูกศรเพื่อขยายอ่าน)
             </span>
-            <span className="text-[var(--text-secondary)] shrink-0">แตะการ์ดเพื่ออ่านเต็ม</span>
+            <button
+              type="button"
+              onClick={handleToggleAllMobileMilestones}
+              className="text-[var(--accent-blue)] font-medium shrink-0 px-2.5 py-1 rounded-[4px] bg-[var(--surface-hover)] hover:bg-[var(--surface-active)] transition-colors cursor-pointer"
+            >
+              {timeline.length > 0 && timeline.every((item) => expandedMobileMilestones[item.id]) ? 'ย่อทั้งหมด' : 'ขยายทั้งหมด'}
+            </button>
           </div>
 
           <div className="relative pl-1 pr-1">
@@ -751,76 +791,113 @@ export const BuildingIncidentSection: React.FC<BuildingIncidentSectionProps> = (
             />
 
             {/* START */}
-            <div className="flex items-center gap-2.5 mb-4 pl-1 relative z-10">
-              <span className="px-2.5 py-1 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-bg)] shadow-[0_2px_6px_rgba(15,23,42,0.05)] text-[13px] font-medium tracking-wider text-[var(--text-heading)]">
+            <div className="flex items-center gap-2.5 mb-3.5 pl-1 relative z-10">
+              <span className="px-2 py-0.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-bg)] shadow-[0_2px_6px_rgba(15,23,42,0.05)] text-[12px] font-medium tracking-wider text-[var(--text-heading)]">
                 START
               </span>
-              <span className="text-[13px] text-[var(--text-secondary)]">จุดเริ่มต้นเหตุการณ์</span>
+              <span className="text-[12px] text-[var(--text-secondary)]">จุดเริ่มต้นเหตุการณ์</span>
             </div>
 
-            <div className="space-y-3.5 relative z-10">
+            <div className="space-y-2.5 relative z-10">
               {timeline.map((item, idx) => {
                 const isActive = idx === activeIndex;
+                const isExpanded = !!expandedMobileMilestones[item.id];
                 const blockTheme = getBlockColorTheme(item.colorAccent, idx);
                 const yearLabel = getBlockYearLabel(item, idx);
                 return (
-                  <button
+                  <div
                     key={`mobile-milestone-${item.id}`}
-                    type="button"
-                    onClick={() => handleSelectNode(idx, true)}
-                    className="relative w-full text-left pl-11 pr-0.5 cursor-pointer group"
+                    className="relative w-full text-left pl-11 pr-0.5 group"
                   >
                     {/* Circular Icon Node */}
-                    <div
-                      className={`absolute left-[16px] top-4 -translate-x-1/2 w-8 h-8 rounded-full flex items-center justify-center border transition-all z-20 ${
+                    <button
+                      type="button"
+                      onClick={() => handleSelectNode(idx, true)}
+                      className={`absolute left-[16px] top-3.5 -translate-x-1/2 w-8 h-8 rounded-full flex items-center justify-center border transition-all z-20 cursor-pointer ${
                         isActive
                           ? `${blockTheme.bg} text-white border-white shadow-[0_4px_10px_rgba(15,23,42,0.18)]`
                           : 'bg-[var(--surface-bg)] text-[var(--text-heading)] border-[var(--border-default)] shadow-[0_2px_6px_rgba(15,23,42,0.06)]'
                       }`}
+                      aria-label={`เปิดรายงานฉบับเต็มช่วงที่ ${idx + 1}`}
                     >
                       {renderMilestoneIcon(item.icon, 'w-3.5 h-3.5')}
-                    </div>
+                    </button>
 
                     {/* Milestone Block Card */}
                     <div
-                      className={`p-4 rounded-[8px] border transition-all ${
+                      className={`rounded-[8px] border transition-all ${
                         isActive
                           ? 'bg-[var(--surface-bg)] border-[var(--accent-blue)] shadow-[0_6px_18px_rgba(62,106,225,0.14)]'
-                          : 'bg-[var(--surface-bg)] border-[var(--border-default)] shadow-[0_3px_10px_rgba(15,23,42,0.06)]'
+                          : 'bg-[var(--surface-bg)] border-[var(--border-default)] shadow-[0_2px_8px_rgba(15,23,42,0.05)]'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[13px] font-medium text-white ${blockTheme.bg}`}
-                        >
-                          <Calendar className="w-3.5 h-3.5 shrink-0" />
-                          <span>{item.date || yearLabel}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]">
-                          <span className={`w-2 h-2 rounded-full ${getStatusDotColor(item.status)}`} />
-                          <span>{item.status}</span>
-                        </span>
+                      {/* Compact Header: Date + Status + Dropdown Button + Bold Title ONLY */}
+                      <div
+                        onClick={() => toggleMobileMilestone(item.id)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleMobileMilestone(item.id);
+                          }
+                        }}
+                        className="p-3 cursor-pointer select-none hover:bg-[var(--surface-hover)] transition-colors rounded-[8px]"
+                      >
+                        <div className="flex items-center justify-between gap-1.5 flex-wrap mb-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[11px] font-medium text-white ${blockTheme.bg}`}
+                          >
+                            <Calendar className="w-3 h-3 shrink-0" />
+                            <span>{item.date || yearLabel}</span>
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
+                              <span className={`w-1.5 h-1.5 rounded-full ${getStatusDotColor(item.status)}`} />
+                              <span>{item.status}</span>
+                            </span>
+                            <span
+                              className="w-6 h-6 rounded flex items-center justify-center bg-[var(--surface-hover)] text-[var(--text-secondary)] group-hover:text-[var(--text-heading)] transition-colors shrink-0"
+                              aria-label={isExpanded ? 'ย่อรายละเอียด' : 'ขยายรายละเอียด'}
+                            >
+                              {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Bold title text only */}
+                        <h4 className="text-[14px] leading-[21px] font-bold text-[var(--text-heading)]">
+                          {item.title}
+                        </h4>
                       </div>
 
-                      <h4 className="text-[15px] leading-[24px] font-medium text-[var(--text-heading)] line-clamp-2 mb-1">
-                        {item.title}
-                      </h4>
+                      {/* Dropdown Expanded Details */}
+                      {isExpanded && (
+                        <div className="px-3 pb-3 pt-0 border-t border-[var(--border-default)] mt-0.5">
+                          <p className="text-[13px] leading-[20px] text-[var(--text-secondary)] mt-2.5">
+                            {item.description}
+                          </p>
 
-                      <p className="text-[14px] leading-[22px] text-[var(--text-secondary)] line-clamp-2">
-                        {item.description}
-                      </p>
-
-                      <div className="mt-2.5 pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[13px]">
-                        <span className="font-medium text-[var(--accent-blue)] inline-flex items-center gap-1">
-                          <Maximize2 className="w-3.5 h-3.5" />
-                          <span>แตะเพื่อเปิดการ์ดรายงานฉบับเต็ม</span>
-                        </span>
-                        <span className="text-[var(--text-secondary)] tabular-nums">
-                          ช่วง {idx + 1}/{timeline.length} ↗
-                        </span>
-                      </div>
+                          <div className="mt-2.5 pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[12px]">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSelectNode(idx, true);
+                              }}
+                              className="font-medium text-[var(--accent-blue)] inline-flex items-center gap-1.5 py-1 px-1.5 rounded hover:bg-[var(--surface-hover)] cursor-pointer"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5" />
+                              <span>แตะเพื่อเปิดการ์ดรายงานฉบับเต็ม</span>
+                            </button>
+                            <span className="text-[var(--text-secondary)] tabular-nums text-[11px]">
+                              ช่วง {idx + 1}/{timeline.length} ↗
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>

@@ -99,8 +99,8 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Full-width edge-to-edge frame: ~70vh mobile, ~80vh desktop */}
-      <div className="relative w-full h-[70vh] md:h-[80vh] min-h-[420px] max-h-[820px] overflow-hidden">
+      {/* Full-width edge-to-edge frame: compact standard height (tuned on desktop) */}
+      <div className="relative w-full h-[48vh] md:h-[58vh] lg:h-[67vh] min-h-[340px] max-h-[640px] lg:max-h-[740px] overflow-hidden">
         {validStories.map((story, idx) => {
           const isActive = idx === currentIndex;
           const isInfographic = isInfographicStory(story);
@@ -142,12 +142,12 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
                   }}
                 />
 
-                {/* Subtle bottom-only dark gradient so faces remain uncovered */}
+                {/* Dark gradient anchored to the bottom edge so text is crisp and image remains uncovered */}
                 <div
-                  className="absolute inset-x-0 bottom-0 h-[44%] sm:h-[40%] pointer-events-none"
+                  className="absolute inset-x-0 bottom-0 h-[52%] sm:h-[45%] pointer-events-none"
                   style={{
                     background:
-                      'linear-gradient(to top, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.36) 55%, rgba(0, 0, 0, 0) 100%)',
+                      'linear-gradient(to top, rgba(0, 0, 0, 0.90) 0%, rgba(0, 0, 0, 0.65) 45%, rgba(0, 0, 0, 0.20) 75%, rgba(0, 0, 0, 0) 100%)',
                   }}
                 />
               </a>
@@ -203,10 +203,14 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
 
         {/* Bottom-left white caption overlay + bottom-right pagination dots */}
         <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-none">
-          <div className="section-shell pb-6 sm:pb-10 pt-12 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="max-w-3xl pointer-events-auto">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-normal text-white/85 mb-2">
-                {current.badge && <span>{current.badge}</span>}
+          <div className="section-shell pb-3 sm:pb-5 pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="max-w-2xl pointer-events-auto">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-[12px] font-normal text-white/90 mb-1">
+                {current.badge && (
+                  <span className="px-2 py-0.5 rounded-[4px] bg-black/45 backdrop-blur-sm border border-white/20">
+                    {current.badge}
+                  </span>
+                )}
                 {current.category && <span>{current.category}</span>}
               </div>
 
@@ -217,13 +221,13 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ stories }) => {
                 className="block group focus-visible:outline-2 focus-visible:outline-white rounded"
                 title={`คลิกเพื่ออ่านรายละเอียด: ${current.title}`}
               >
-                <h1 className="text-[26px] leading-[38px] md:text-[40px] md:leading-[52px] font-medium text-white group-hover:underline underline-offset-4 break-words">
+                <h1 className="text-[17px] leading-[25px] sm:text-[22px] sm:leading-[31px] md:text-[26px] md:leading-[36px] font-medium text-white group-hover:underline underline-offset-4 break-words [text-shadow:0_2px_10px_rgba(0,0,0,0.95)]">
                   {current.title}
                 </h1>
               </a>
 
               {current.date && (
-                <p className="mt-2 text-[14px] leading-[22px] text-white/80">
+                <p className="mt-1 text-[11px] sm:text-[12px] leading-[18px] text-white/80 [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
                   {current.date}
                 </p>
               )}

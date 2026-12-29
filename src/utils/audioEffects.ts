@@ -124,7 +124,7 @@ class DigitalAudioEngine {
           osc1.frequency.setValueAtTime(3800, now);
           osc1.frequency.exponentialRampToValueAtTime(1400, now + 0.014);
 
-          gain1.gain.setValueAtTime(0.18, now);
+          gain1.gain.setValueAtTime(0.108, now);
           gain1.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
 
           osc1.connect(gain1);
@@ -145,7 +145,7 @@ class DigitalAudioEngine {
           filter.type = 'highpass';
           filter.frequency.setValueAtTime(1800, now);
 
-          gain2.gain.setValueAtTime(0.09, now);
+          gain2.gain.setValueAtTime(0.054, now);
           gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
 
           osc2.connect(filter);

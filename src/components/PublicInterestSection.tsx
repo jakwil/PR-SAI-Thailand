@@ -194,26 +194,26 @@ export const PublicInterestSection: React.FC<PublicInterestSectionProps> = () =>
           })}
         </div>
 
-        {/* Quiet Highlight Card for Deep-Dive Technical Explorer (Single primary blue button in section) */}
-        <div className="max-w-4xl mt-10 p-6 sm:p-8 rounded-[12px] border border-[var(--border-gold)] bg-[var(--surface-alt)] shadow-[0_4px_16px_rgba(15,23,42,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.4)] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="space-y-1.5 max-w-2xl">
-            <p className="text-[14px] font-medium text-[var(--text-secondary)]">
+        {/* Quiet Highlight Card for Deep-Dive Technical Explorer (30% smaller on smartphone view) */}
+        <div className="max-w-4xl mt-6 sm:mt-10 p-4 sm:p-8 rounded-[8px] sm:rounded-[12px] border border-[var(--border-gold)] bg-[var(--surface-alt)] shadow-[0_3px_12px_rgba(15,23,42,0.05)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.4)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6">
+          <div className="space-y-1 sm:space-y-1.5 max-w-2xl">
+            <p className="text-[11px] leading-[16px] sm:text-[14px] sm:leading-normal font-medium text-[var(--text-secondary)]">
               ชุดข้อมูล e-Audit ปีงบประมาณ 2570 (ฉบับสมบูรณ์)
             </p>
-            <h3 className="text-[20px] leading-[30px] md:text-[22px] md:leading-[32px] font-medium text-[var(--text-heading)]">
+            <h3 className="text-[14px] leading-[21px] sm:text-[20px] sm:leading-[30px] md:text-[22px] md:leading-[32px] font-medium text-[var(--text-heading)]">
               สำรวจเทคโนโลยีการตรวจเงินแผ่นดินยุคดิจิทัล (Drone • GIS • Big Data 5V &amp; AI)
             </h3>
-            <p className="text-[15px] leading-[24px] text-[var(--text-secondary)]">
+            <p className="text-[11px] leading-[17px] sm:text-[15px] sm:leading-[24px] text-[var(--text-secondary)]">
               เจาะลึกโครงสร้าง 11+10 ระบบหลัก แพลตฟอร์ม 13 ระบบ กรณีศึกษาจริง และบริการ Joint SAO (รอภาพประกอบเพิ่มเติม)
             </p>
           </div>
           <button
             type="button"
             onClick={() => openDeepDive('overview')}
-            className="btn-primary shrink-0"
+            className="btn-primary shrink-0 text-[12px] sm:text-[14px] min-h-[36px] sm:min-h-[44px] py-1.5 px-3.5 sm:px-5"
           >
             <span>เปิดดูข้อมูล e-Audit ครบทุกมิติ</span>
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
       </div>

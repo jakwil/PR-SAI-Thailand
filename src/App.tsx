@@ -24,7 +24,7 @@ import {
 } from './firebase';
 import { initialData } from './data/initialAppData';
 import { AppData } from './types';
-import { Network, ChevronRight, AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { recordVisitorVisit } from './utils/analytics';
 export default function App() {
   const [hasHydratedLiveData, setHasHydratedLiveData] = useState<boolean>(() =>
@@ -423,36 +423,6 @@ export default function App() {
               <PublicInterestSection />
             </>
           )}
-
-          {/* Quick End CTA Strip: รู้จัก 4 กลุ่มงานของเรา */}
-          <section
-            id="org-structure"
-            className="w-full py-14 sm:py-24 bg-[var(--surface-alt)] border-t border-[var(--border-default)]"
-          >
-            <div className="section-shell">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 rounded-[12px] border border-[var(--border-gold)] bg-[var(--surface-bg)] p-6 sm:p-8 shadow-[0_4px_16px_rgba(15,23,42,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.4)]">
-                <div className="flex items-start gap-4 max-w-2xl">
-                  <Network className="w-5 h-5 stroke-[1.5] text-[var(--ink-heading)] shrink-0 mt-1.5" />
-                  <div className="space-y-1">
-                    <h3 className="text-[20px] sm:text-[24px] font-medium leading-[1.4] text-[var(--ink-heading)]">
-                      รู้จัก 4 กลุ่มงานของเรา · สำนักประชาสัมพันธ์และสื่อสารองค์กร
-                    </h3>
-                    <p className="text-[15px] sm:text-[16px] text-[var(--ink-secondary)] leading-[1.65]">
-                      ดูแผนผังโครงสร้างภายในและบทบาทภารกิจหลักของแต่ละกลุ่มงานแบบเต็มจอ
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleOpenBureauStructure}
-                  className="btn-primary shrink-0 self-start md:self-center"
-                >
-                  <span>เปิดดูโครงสร้างและภารกิจ</span>
-                  <ChevronRight className="w-4 h-4 stroke-[1.5]" />
-                </button>
-              </div>
-            </div>
-          </section>
         </main>
 
         <Footer />
