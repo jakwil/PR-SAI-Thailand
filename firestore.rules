@@ -51,8 +51,8 @@ service cloud.firestore {
       return val is list && val.size() <= 10;
     }
 
-    function isValidGalleryImages(val) {
-      return val is list && val.size() <= 5;
+    function isValidBureauGroupId(val) {
+      return val in ['group-media-relations', 'group-corp-strategy', 'group-media-production', 'group-general-admin'];
     }
 
     function isValidHeroStory(data) {
@@ -84,10 +84,6 @@ service cloud.firestore {
              data.dateAdded is string && data.dateAdded.size() <= 50 &&
              (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 1000 && isSafeUrl(data.sourceUrl))) &&
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100));
-    }
-
-    function isValidBureauGroupId(val) {
-      return val in ['group-media-relations', 'group-corp-strategy', 'group-media-production', 'group-general-admin'];
     }
 
     function isValidPublishedWork(data) {
@@ -182,88 +178,55 @@ service cloud.firestore {
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100));
     }
 
-    function isValidNewsSubscriber(data) {
-      return data.keys().hasAll(['id', 'email', 'storyId', 'storyTitle', 'subscribedAt']) &&
-             data.keys().hasOnly(['id', 'email', 'storyId', 'storyTitle', 'category', 'subscribedAt', 'active', 'tags', 'lastNotifiedAt', 'notifyCount', 'updatedAt']) &&
-             data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
-             data.email is string && data.email.size() <= 200 &&
-             data.storyId is string && data.storyId.size() <= 128 &&
-             data.storyTitle is string && data.storyTitle.size() <= 300 &&
-             data.subscribedAt is string && data.subscribedAt.size() <= 60 &&
-             (!('tags' in data) || (data.tags is list && data.tags.size() <= 10));
-    }
-
-    function isValidNewsBroadcast(data) {
-      return data.keys().hasAll(['id', 'storyId', 'storyTitle', 'subject', 'sentAt', 'recipientCount']) &&
-             data.keys().hasOnly(['id', 'storyId', 'storyTitle', 'subject', 'summary', 'recipientCount', 'recipients', 'aiGenerated', 'sentAt', 'deliveryStatus', 'deliveredEmails', 'failedEmails', 'errorMessage', 'previewUrl', 'smtpUser']) &&
-             data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
-             data.storyId is string && data.storyId.size() <= 128 &&
-             data.subject is string && data.subject.size() <= 300 &&
-             (!('recipients' in data) || (data.recipients is list && data.recipients.size() <= 500));
-    }
-
-    function isValidVisitorLog(data) {
-      return data.keys().hasAll(['timestamp', 'action']) &&
-             data.keys().hasOnly(['timestamp', 'action', 'page', 'userAgent']) &&
-             data.timestamp is string && data.timestamp.size() <= 50 &&
-             data.action is string && data.action.size() <= 100 &&
-             (!('page' in data) || (data.page is string && data.page.size() <= 100)) &&
-             (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 500));
-    }
-
-    // Hero Stories Collection
+    // Hero Stories Collection (Public read, verified Admin write only)
     match /heroStories/{storyId} {
       allow read: if true;
       allow create, update: if isAdmin() && isValidId(storyId) && isValidHeroStory(incoming());
       allow delete: if isAdmin() && isValidId(storyId);
     }
 
-    // Knowledge Base Collection
+    // Knowledge Base Collection (Public read, verified Admin write only)
     match /knowledgeBase/{itemId} {
       allow read: if true;
       allow create, update: if isAdmin() && isValidId(itemId) && isValidKnowledgeItem(incoming());
       allow delete: if isAdmin() && isValidId(itemId);
     }
 
-    // Published Works Collection
+    // Published Works Collection (Public read, verified Admin write only)
     match /publishedWorks/{workId} {
       allow read: if true;
       allow create, update: if isAdmin() && isValidId(workId) && isValidPublishedWork(incoming());
       allow delete: if isAdmin() && isValidId(workId);
     }
 
-    // Viral Clips Collection
+    // Viral Clips Collection (Public read, verified Admin write only)
     match /viralClips/{clipId} {
       allow read: if true;
       allow create, update: if isAdmin() && isValidId(clipId) && isValidViralClip(incoming());
       allow delete: if isAdmin() && isValidId(clipId);
     }
 
-    // Incident Timeline Collection
+    // Incident Timeline Collection (Public read, verified Admin write only)
     match /incidentTimeline/{milestoneId} {
       allow read: if true;
       allow create, update: if isAdmin() && isValidId(milestoneId) && isValidIncidentMilestone(incoming());
       allow delete: if isAdmin() && isValidId(milestoneId);
     }
 
-    // News Subscribers Collection (PII isolated to Admin for read/update/delete, public create allowed for subscribing)
+    // Deprecated News Subscription & Broadcast Collections (Locked down completely)
     match /newsSubscribers/{subscriberId} {
-      allow read: if isAdmin();
-      allow create: if isValidId(subscriberId) && isValidNewsSubscriber(incoming());
-      allow update: if isAdmin() && isValidId(subscriberId) && isValidNewsSubscriber(incoming());
-      allow delete: if isAdmin() && isValidId(subscriberId);
+      allow read, write: if false;
     }
 
-    // News Broadcasts Collection (Admin only)
     match /newsBroadcasts/{broadcastId} {
-      allow read: if isAdmin();
-      allow create, update: if isAdmin() && isValidId(broadcastId) && isValidNewsBroadcast(incoming());
-      allow delete: if isAdmin() && isValidId(broadcastId);
+      allow read, write: if false;
     }
 
-    // Settings Collection — only explicit public configuration docs are readable
+    // Settings Collection — explicit public config docs readable; adminAccess get-only for verified Admins; verified Admin writes only
     match /settings/{settingId} {
-      allow read: if settingId in ['music', 'chatbot', 'marqueeTicker', 'mockup_version'] || isAdmin();
+      allow get: if settingId in ['music', 'chatbot', 'marqueeTicker', 'mockup_version'] ||
+                    (settingId == 'adminAccess' && isAdmin());
+      allow list: if isAdmin();
       allow write: if isAdmin() && (
                       (settingId == 'music' && isValidMusicSettings(incoming())) ||
                       (settingId == 'chatbot' && isValidChatbotSettings(incoming())) ||
@@ -272,7 +235,7 @@ service cloud.firestore {
                     );
     }
 
-    // Visitor Logs Collection — public browser writes disabled (use Cloudflare Web Analytics instead)
+    // Visitor Logs Collection — public browser writes disabled
     match /visitorLogs/{logId} {
       allow read, delete: if isAdmin();
       allow create, update: if false;

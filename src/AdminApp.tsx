@@ -15,15 +15,13 @@ import { AdminOfflineIndicator } from './components/AdminOfflineIndicator';
 import {
   auth,
   onAuthStateChanged,
-  isAuthorizedAdminEmail,
-  isPasscodeExemptAdminEmail,
+  verifyCurrentAdminAccess,
   signOutAdmin,
   defaultMusicSettings,
   defaultChatbotSettings,
   defaultMarqueeTicker,
   fetchFullAdminAppData,
   subscribeToAppData,
-  subscribeToAdminData,
   syncAllDataToFirestore,
   getAdminAuthHeaders,
   loadCachedAppDataSnapshotAsync,
@@ -32,7 +30,6 @@ import {
 } from './firebase';
 import { AppData } from './types';
 
-const ADMIN_VERIFIED_SESSION_KEY = 'sai_admin_verified_email';
 const DEFAULT_PUBLIC_SITE_URL = 'https://pr-sai-thailand.pages.dev';
 
 function getPublicSiteUrl(): string {
@@ -82,45 +79,57 @@ export default function AdminApp() {
   const hasLoadedRealDataRef = useRef(false);
   hasLoadedRealDataRef.current = hasLoadedRealData;
 
-  // Monitor Firebase Auth session and verify admin authorization
+  // Monitor Firebase Auth session and verify admin authorization via Firestore Rules
   useEffect(() => {
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
-      const email = user?.email?.trim().toLowerCase() || '';
-      const verifiedEmail =
-        typeof window !== 'undefined' ? window.sessionStorage.getItem(ADMIN_VERIFIED_SESSION_KEY) : null;
+    let active = true;
+    const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      if (!user || !user.email || !user.emailVerified) {
+        if (active) {
+          setIsAdminLoggedIn(false);
+          setAdminEmail(null);
+          setIsCheckingAuth(false);
+        }
+        return;
+      }
 
-      if (user && isAuthorizedAdminEmail(email)) {
-        if (verifiedEmail === email || isPasscodeExemptAdminEmail(email)) {
-          if (typeof window !== 'undefined') {
-            window.sessionStorage.setItem(ADMIN_VERIFIED_SESSION_KEY, email);
-          }
+      try {
+        const authorized = await verifyCurrentAdminAccess();
+        if (!active) return;
+        if (authorized) {
           setIsAdminLoggedIn(true);
-          setAdminEmail(email);
+          setAdminEmail(user.email.trim().toLowerCase());
           setIsAdminPanelOpen(true);
         } else {
+          await signOutAdmin().catch(() => null);
           setIsAdminLoggedIn(false);
           setAdminEmail(null);
         }
-      } else {
+      } catch {
+        if (!active) return;
         setIsAdminLoggedIn(false);
         setAdminEmail(null);
+      } finally {
+        if (active) {
+          setIsCheckingAuth(false);
+        }
       }
-      setIsCheckingAuth(false);
     });
 
-    return () => unsubAuth();
+    return () => {
+      active = false;
+      unsubAuth();
+    };
   }, []);
 
   // Load real Firestore data via revision-checked REST POST :runQuery + IndexedDB cache
   // (Only attaches live listeners after REST succeeds without quota errors to save daily read units.)
   useEffect(() => {
-    if (!isAdminLoggedIn || !adminEmail || !isAuthorizedAdminEmail(adminEmail)) return;
+    if (!isAdminLoggedIn || !adminEmail) return;
     const currentEmail = auth.currentUser?.email?.trim().toLowerCase() || '';
-    if (currentEmail !== adminEmail) return;
+    if (!auth.currentUser?.emailVerified || currentEmail !== adminEmail) return;
 
     let isDisposed = false;
     let unsubPublic: (() => void) | null = null;
-    let unsubAdmin: (() => void) | null = null;
     const shouldForceRefresh = forceRefreshRef.current;
     forceRefreshRef.current = false;
 
@@ -218,35 +227,23 @@ export default function AdminApp() {
             },
           }
         );
-
-        unsubAdmin = subscribeToAdminData((partial) => {
-          if (isDisposed) return;
-          setData((prev) => ({ ...prev, ...partial }));
-        });
       }
     });
 
     return () => {
       isDisposed = true;
       unsubPublic?.();
-      unsubAdmin?.();
     };
   }, [isAdminLoggedIn, adminEmail, reloadNonce]);
 
   const handleAuthSuccess = (email: string) => {
     const normalized = email.trim().toLowerCase();
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem(ADMIN_VERIFIED_SESSION_KEY, normalized);
-    }
     setAdminEmail(normalized);
     setIsAdminLoggedIn(true);
     setIsAdminPanelOpen(true);
   };
 
   const handleLogout = async () => {
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem(ADMIN_VERIFIED_SESSION_KEY);
-    }
     setIsAdminLoggedIn(false);
     setAdminEmail(null);
     setIsAdminPanelOpen(false);

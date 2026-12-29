@@ -63,6 +63,9 @@ function copyAdminPwaAssetsPlugin(): Plugin {
     'apple-touch-icon.png',
     'icon.svg',
     '_headers',
+    'theme-init.js',
+    'robots.txt',
+    '404.html',
   ];
   return {
     name: 'copy-admin-pwa-assets',
@@ -161,10 +164,9 @@ export default defineConfig(() => {
                 ],
               },
               workbox: {
-                navigateFallback: 'index.html',
-                navigateFallbackDenylist: [/^\/api\//, /^\/__/],
+                navigateFallback: null,
                 globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-                globIgnores: ['aistudio/**', 'uploads/**', 'images/**'],
+                globIgnores: ['aistudio/**', 'uploads/**', 'images/**', '404.html'],
                 maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
                 runtimeCaching: [
                   {

@@ -116,51 +116,6 @@ export interface ChatbotSettings {
   updatedAt?: string;
 }
 
-export interface EmailSmtpSettings {
-  enabled: boolean;
-  service?: 'gmail' | 'outlook' | 'custom' | 'test';
-  host?: string;
-  port?: number;
-  secure?: boolean;
-  user: string;
-  pass: string;
-  fromName?: string;
-  fromEmail?: string;
-  updatedAt?: string;
-}
-
-export interface NewsSubscriber {
-  id: string;
-  email: string;
-  storyId: string;
-  storyTitle: string;
-  category?: string;
-  subscribedAt: string;
-  active: boolean;
-  tags?: string[];
-  lastNotifiedAt?: string;
-  notifyCount?: number;
-  updatedAt?: string;
-}
-
-export interface NewsBroadcastLog {
-  id: string;
-  storyId: string;
-  storyTitle: string;
-  subject: string;
-  summary: string;
-  recipientCount: number;
-  recipients: string[];
-  aiGenerated: boolean;
-  sentAt: string;
-  deliveryStatus?: 'success' | 'partial' | 'failed' | 'simulated';
-  deliveredEmails?: string[];
-  failedEmails?: { email: string; error: string }[];
-  errorMessage?: string;
-  previewUrl?: string;
-  smtpUser?: string;
-}
-
 export interface MarqueeMessageItem {
   id: string;
   text: string;
@@ -188,9 +143,6 @@ export interface AppData {
   incidentTimeline: IncidentMilestone[];
   musicSettings?: MusicSettings;
   chatbotSettings?: ChatbotSettings;
-  newsSubscribers?: NewsSubscriber[];
-  newsBroadcasts?: NewsBroadcastLog[];
-  smtpSettings?: EmailSmtpSettings;
   marqueeTicker?: MarqueeTickerSettings;
 }
 

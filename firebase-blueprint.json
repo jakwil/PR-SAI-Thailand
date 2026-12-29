@@ -174,42 +174,6 @@
       },
       "required": ["enabled", "direction", "speedSeconds", "pauseOnHover"]
     },
-    "NewsSubscriber": {
-      "title": "NewsSubscriber",
-      "description": "Public news alert subscriber entry",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 128 },
-        "email": { "type": "string", "maxLength": 200 },
-        "storyId": { "type": "string", "maxLength": 128 },
-        "storyTitle": { "type": "string", "maxLength": 300 },
-        "category": { "type": "string", "maxLength": 100 },
-        "subscribedAt": { "type": "string", "maxLength": 60 },
-        "active": { "type": "boolean" },
-        "tags": { "type": "array" },
-        "lastNotifiedAt": { "type": "string", "maxLength": 60 },
-        "notifyCount": { "type": "number" },
-        "updatedAt": { "type": "string", "maxLength": 60 }
-      },
-      "required": ["id", "email", "storyId", "storyTitle", "subscribedAt"]
-    },
-    "NewsBroadcast": {
-      "title": "NewsBroadcast",
-      "description": "Broadcast email dispatch history log",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 128 },
-        "storyId": { "type": "string", "maxLength": 128 },
-        "storyTitle": { "type": "string", "maxLength": 300 },
-        "subject": { "type": "string", "maxLength": 300 },
-        "summary": { "type": "string", "maxLength": 1000 },
-        "recipientCount": { "type": "number" },
-        "recipients": { "type": "array" },
-        "aiGenerated": { "type": "boolean" },
-        "sentAt": { "type": "string", "maxLength": 60 }
-      },
-      "required": ["id", "storyId", "storyTitle", "subject", "sentAt", "recipientCount"]
-    },
     "VisitorLog": {
       "title": "VisitorLog",
       "description": "Anonymous aggregated visitor statistics and interaction counts",
@@ -243,14 +207,6 @@
     "/incidentTimeline/{milestoneId}": {
       "schema": { "$ref": "#/entities/IncidentMilestone" },
       "description": "SAI Building incident timeline milestones"
-    },
-    "/newsSubscribers/{subscriberId}": {
-      "schema": { "$ref": "#/entities/NewsSubscriber" },
-      "description": "Email subscribers for news updates"
-    },
-    "/newsBroadcasts/{broadcastId}": {
-      "schema": { "$ref": "#/entities/NewsBroadcast" },
-      "description": "News broadcast history logs"
     },
     "/settings/music": {
       "schema": { "$ref": "#/entities/MusicSettings" },

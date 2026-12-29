@@ -883,8 +883,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       ['ไทม์ไลน์อาคาร สตง.', data.incidentTimeline.length],
       ['สถานะ AI Chatbot', chatbotSettings.enabled ? 'เปิดใช้งาน' : 'ปิดใช้งาน'],
       ['ข้อความแถบประกาศวิ่งที่เปิดแสดง', `${(tickerSettings.messages || []).filter((m) => m.active !== false).length} / ${(tickerSettings.messages || []).length}`],
-      ['ผู้ติดตามข่าว (ในระบบ)', (data.newsSubscribers || []).length],
-      ['ประวัติส่งแจ้งเตือนข่าว (ในระบบ)', (data.newsBroadcasts || []).length],
       [],
       ['=== 2. สัดส่วนประเภทสื่อจริงใน Media Library ==='],
       ['วิดีโอ (video)', mediaTypeCounts.video],
@@ -1714,8 +1712,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   .slice(0, 10);
 
                 const activeTickerCount = (tickerSettings.messages || []).filter((m) => m.active !== false).length;
-                const subscribersCount = (data.newsSubscribers || []).length;
-                const broadcastsCount = (data.newsBroadcasts || []).length;
+                const totalTickerCount = (tickerSettings.messages || []).length;
 
                 return (
                   <>
@@ -1767,11 +1764,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
                       </div>
 
-                      {/* 3. Real News Subscribers & Broadcasts */}
+                      {/* 3. Marquee Announcement Ticker Status */}
                       <div className="p-4 rounded-[8px] bg-[var(--surface-bg)] border border-[var(--border-default)] space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-semibold text-[var(--text-body)]">
-                            ผู้ติดตามข่าวและแถบประกาศ
+                            แถบประกาศวิ่ง (Marquee Ticker)
                           </span>
                           <div className="w-8 h-8 rounded-[8px] bg-[var(--surface-alt)] text-[#15803D] dark:text-[#4ADE80] flex items-center justify-center border border-[var(--border-default)]">
                             <Users className="w-4 h-4" />
@@ -1779,13 +1776,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
                         <div className="flex items-baseline gap-2">
                           <span className="text-2xl font-semibold text-[var(--text-heading)] font-mono tracking-tight">
-                            {subscribersCount.toLocaleString('th-TH')}
+                            {activeTickerCount.toLocaleString('th-TH')}
                           </span>
-                          <span className="text-[11px] text-[var(--text-secondary)]">ผู้ติดตามจริง</span>
+                          <span className="text-[11px] text-[var(--text-secondary)]">
+                            ข้อความที่แสดงอยู่
+                          </span>
                         </div>
                         <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                          <span>ประวัติส่งข่าว: {broadcastsCount} ครั้ง</span>
-                          <span>Ticker เปิด: {activeTickerCount} ข้อความ</span>
+                          <span>ทั้งหมด: {totalTickerCount} ข้อความ</span>
+                          <span>สถานะ: {tickerSettings.enabled ? 'เปิดแสดงผล' : 'ปิดชั่วคราว'}</span>
                         </div>
                       </div>
 
@@ -3495,7 +3494,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       value={editingStory.subtitle || ''}
                       onChange={(e) => setEditingStory({ ...editingStory, subtitle: e.target.value })}
                       required
-                      placeholder="สรุปสาระสำคัญของข่าวเพื่อแสดงในภาพม้าหมุนและในอีเมลแจ้งเตือน..."
+                      placeholder="สรุปสาระสำคัญของข่าวเพื่อแสดงในภาพม้าหมุน..."
                       className="w-full px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border-default)] rounded-[8px] text-xs text-[var(--text-heading)] placeholder:text-[var(--text-secondary)] outline-none focus:border-[var(--accent-blue)] leading-relaxed"
                     />
                   </div>

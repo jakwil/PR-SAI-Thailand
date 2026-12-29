@@ -30,8 +30,6 @@ import {
   IncidentMilestone,
   MusicSettings,
   ChatbotSettings,
-  NewsSubscriber,
-  NewsBroadcastLog,
   MarqueeTickerSettings
 } from './types';
 
@@ -56,27 +54,6 @@ export const db = (() => {
 })();
 export const auth = getAuth(app);
 
-export const ADMIN_EMAILS = [
-  'jakwil@jakwil.page',
-  'auditpicture.webapp@gmail.com',
-] as const;
-
-export const PASSCODE_EXEMPT_ADMIN_EMAILS = [
-  'auditpicture.webapp@gmail.com',
-] as const;
-
-export function isAuthorizedAdminEmail(email?: string | null): boolean {
-  if (!email) return false;
-  const normalized = email.trim().toLowerCase();
-  return (ADMIN_EMAILS as readonly string[]).includes(normalized);
-}
-
-export function isPasscodeExemptAdminEmail(email?: string | null): boolean {
-  if (!email) return false;
-  const normalized = email.trim().toLowerCase();
-  return (PASSCODE_EXEMPT_ADMIN_EMAILS as readonly string[]).includes(normalized);
-}
-
 export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) return {};
@@ -88,20 +65,57 @@ export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
   }
 }
 
-export async function signInAdminWithGoogle(hintEmail?: string): Promise<User> {
+function hasVerifiedSignedInUser(user: User | null = auth.currentUser): user is User {
+  return Boolean(user && user.email && user.emailVerified === true);
+}
+
+/**
+ * Verifies admin authorization authoritatively against Firestore Security Rules
+ * (`settings/adminAccess` requires `request.auth.token.email_verified == true` and allowlisted admin email).
+ * Keeps admin email lists completely out of the browser JS bundle.
+ */
+export async function verifyCurrentAdminAccess(): Promise<boolean> {
+  const user = auth.currentUser;
+  if (!hasVerifiedSignedInUser(user)) {
+    return false;
+  }
+  try {
+    await getDocFromServer(doc(db, 'settings', 'adminAccess'));
+    return true;
+  } catch (err: any) {
+    const code = String(err?.code || '').toLowerCase();
+    const msg = String(err?.message || '').toLowerCase();
+    if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
+      return false;
+    }
+    throw err;
+  }
+}
+
+export async function signInAdminWithGoogle(): Promise<User> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({
     prompt: 'select_account',
-    ...(hintEmail ? { login_hint: hintEmail } : {}),
   });
   const result = await signInWithPopup(auth, provider);
-  const email = result.user?.email?.trim().toLowerCase();
-  if (!isAuthorizedAdminEmail(email)) {
-    await signOut(auth);
-    throw new Error(
-      `บัญชี Google (${result.user?.email || 'ไม่ระบุอีเมล'}) ไม่มีสิทธิ์ผู้ดูแลระบบ (อนุญาตเฉพาะ jakwil@jakwil.page และ auditpicture.webapp@gmail.com)`
-    );
+  if (!hasVerifiedSignedInUser(result.user)) {
+    await signOut(auth).catch(() => null);
+    throw new Error('บัญชีนี้ไม่มีสิทธิ์เข้าใช้งานระบบผู้ดูแลระบบ');
   }
+
+  let authorized = false;
+  try {
+    authorized = await verifyCurrentAdminAccess();
+  } catch (err) {
+    await signOut(auth).catch(() => null);
+    throw new Error('ไม่สามารถตรวจสอบสิทธิ์กับฐานข้อมูลได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง');
+  }
+
+  if (!authorized) {
+    await signOut(auth).catch(() => null);
+    throw new Error('บัญชีนี้ไม่มีสิทธิ์เข้าใช้งานระบบผู้ดูแลระบบ');
+  }
+
   return result.user;
 }
 
@@ -190,47 +204,7 @@ export function handleFirestoreError(
   return errInfo;
 }
 
-// Convert Google Drive link or web audio link to direct streaming audio link via proxy
-export function parseGoogleDriveAudioUrl(url: string): string {
-  if (!url) return 'https://cdn.freesound.org/previews/612/612095_5674468-lq.mp3';
-  const trimmed = url.trim();
-
-  // If already an audio proxy URL or data URI
-  if (trimmed.startsWith('/api/audio-proxy') || trimmed.startsWith('data:audio')) {
-    return trimmed;
-  }
-
-  // If already a direct audio file link (.mp3, .wav, .ogg, etc.) and NOT a google drive link
-  if (/\.(mp3|wav|ogg|aac|m4a)(\?.*)?$/i.test(trimmed) && !trimmed.includes('drive.google.com')) {
-    return trimmed;
-  }
-
-  // Extract Google Drive file ID from /file/d/FILE_ID or id=FILE_ID or /folders/ or long hash
-  const fileIdMatch =
-    trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
-    trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
-    trimmed.match(/\/folders\/([a-zA-Z0-9_-]+)/) ||
-    trimmed.match(/drive\.google\.com\/.*\/([a-zA-Z0-9_-]{25,})/);
-
-  if (fileIdMatch && fileIdMatch[1]) {
-    const fileId = fileIdMatch[1];
-    return `/api/audio-proxy?id=${fileId}&url=${encodeURIComponent(trimmed)}`;
-  }
-
-  // If user pasted general Google Drive URL (like drive.google.com/drive/u/0/home)
-  if (trimmed.includes('drive.google.com') || trimmed.includes('docs.google.com')) {
-    return `/api/audio-proxy?url=${encodeURIComponent(trimmed)}`;
-  }
-
-  // If another external web audio URL
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return `/api/audio-proxy?url=${encodeURIComponent(trimmed)}`;
-  }
-
-  return 'https://cdn.freesound.org/previews/612/612095_5674468-lq.mp3';
-}
-
-// Default Music Settings
+// Default Music Settings (background music disabled)
 export const defaultMusicSettings: MusicSettings = {
   driveUrl: '',
   streamUrl: '',
@@ -292,125 +266,6 @@ export const defaultMarqueeTicker: MarqueeTickerSettings = {
   ],
   updatedAt: new Date().toISOString(),
 };
-
-// Default News Subscribers
-export const defaultNewsSubscribers: NewsSubscriber[] = [
-  {
-    id: 'sub-admin-jakwil',
-    email: 'jakwil@jakwil.page',
-    storyId: 'story-photo-1',
-    storyTitle: 'ข่าวภาพนิ่ง: คณะผู้บริหารและผู้ตรวจเงินแผ่นดินลงพื้นที่ตรวจสอบงานโครงสร้างและข้อเท็จจริง',
-    category: 'ข่าวภาพนิ่ง / ภาพกิจกรรม',
-    subscribedAt: '2026-10-18T10:00:00.000Z',
-    active: true,
-    tags: ['ผู้ดูแลระบบ', 'ข่าวเด่น สตง.', 'ทุกหมวดหมู่'],
-    notifyCount: 1,
-    lastNotifiedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'sub-1',
-    email: 'somchai.audit@egat.co.th',
-    storyId: 'story-info-1',
-    storyTitle: 'Infographic: สรุปผลสัมฤทธิ์การตรวจเงินแผ่นดิน คืนเงินหลวงกลับสู่ชาติกว่า 1.8 หมื่นล้านบาท',
-    category: 'อินโฟกราฟิกสรุปสาระสำคัญ',
-    subscribedAt: '2026-10-12T09:30:00.000Z',
-    active: true,
-    tags: ['การเงินการคลัง', 'ผลสัมฤทธิ์'],
-    notifyCount: 2,
-    lastNotifiedAt: '2026-10-14T11:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'sub-2',
-    email: 'karnjana.p@dpt.go.th',
-    storyId: 'story-photo-1',
-    storyTitle: 'ข่าวภาพนิ่ง: คณะผู้บริหารและผู้ตรวจเงินแผ่นดินลงพื้นที่ตรวจสอบงานโครงสร้างและข้อเท็จจริง',
-    category: 'ข่าวภาพนิ่ง / ภาพกิจกรรม',
-    subscribedAt: '2026-10-13T10:15:00.000Z',
-    active: true,
-    tags: ['วิศวกรรม', 'อาคารสตง', 'ความปลอดภัย'],
-    notifyCount: 1,
-    lastNotifiedAt: '2026-10-14T11:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'sub-3',
-    email: 'prasert.finance@bb.go.th',
-    storyId: 'story-1',
-    storyTitle: 'นวัตกรรม Digital Audit & MRV พลิกโฉมความโปร่งใสภาครัฐด้วย Data Analytics',
-    category: 'นวัตกรรมดิจิทัล สตง.',
-    subscribedAt: '2026-10-14T14:20:00.000Z',
-    active: true,
-    tags: ['Digital Audit', 'เทคโนโลยี', 'Data Analytics'],
-    notifyCount: 0,
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'sub-4',
-    email: 'wiparat.mcu@gmail.com',
-    storyId: 'story-4',
-    storyTitle: 'ศูนย์บัญชาการตรวจเงินแผ่นดิน: เทคโนโลยี AI สกัดกั้นการทุจริตเชิงรุก',
-    category: 'ภารกิจตรวจสอบ',
-    subscribedAt: '2026-10-15T08:45:00.000Z',
-    active: true,
-    tags: ['AI', 'ป้องปรามทุจริต'],
-    notifyCount: 1,
-    lastNotifiedAt: '2026-10-15T16:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'sub-5',
-    email: 'nattapol.news@thaipbs.or.th',
-    storyId: 'story-video-1',
-    storyTitle: 'ข่าววิดีโอ: เปิดห้องส่งสตูดิโอ สตง. ถ่ายทอดสดเจาะลึกงบประมาณและข้อมูลการตรวจสอบแบบเรียลไทม์',
-    category: 'รายการโทรทัศน์ / วิดีโอ',
-    subscribedAt: '2026-10-15T11:10:00.000Z',
-    active: true,
-    tags: ['สื่อมวลชน', 'วิดีโอสตูดิโอ', 'ถ่ายทอดสด'],
-    notifyCount: 0,
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'sub-6',
-    email: 'anchalee.civil@eit.or.th',
-    storyId: 'story-3',
-    storyTitle: 'รายงานสถานการณ์และมาตรการวิศวกรรม: อาคาร สตง. ทรุดตัว ล่าสุด',
-    category: 'แถลงการณ์สำคัญ',
-    subscribedAt: '2026-10-16T13:00:00.000Z',
-    active: true,
-    tags: ['วิศวกรรมสถาน', 'แถลงการณ์', 'มาตรการความปลอดภัย'],
-    notifyCount: 1,
-    lastNotifiedAt: '2026-10-16T17:00:00.000Z',
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'sub-7',
-    email: 'pr.officer@mof.go.th',
-    storyId: 'story-5',
-    storyTitle: 'แคมเปญพลังพลเมือง: ร่วมตรวจสอบงบประมาณท้องถิ่นทั่วไทย',
-    category: 'การมีส่วนร่วมประชาชน',
-    subscribedAt: '2026-10-16T15:30:00.000Z',
-    active: true,
-    tags: ['ภาคประชาชน', 'สายด่วน1730'],
-    notifyCount: 0,
-    updatedAt: new Date().toISOString(),
-  }
-];
-
-export const defaultNewsBroadcasts: NewsBroadcastLog[] = [
-  {
-    id: 'bcast-1',
-    storyId: 'story-photo-1',
-    storyTitle: 'ข่าวภาพนิ่ง: คณะผู้บริหารและผู้ตรวจเงินแผ่นดินลงพื้นที่ตรวจสอบงานโครงสร้างและข้อเท็จจริง',
-    subject: '📢 แจ้งเตือนข่าวสำคัญ สตง.: คณะผู้บริหารลงพื้นที่ตรวจสอบงานโครงสร้างและแถลงความคืบหน้า',
-    summary: 'สรุปผลการตรวจสอบร่วมกับ วสท. และกรมโยธาธิการฯ ยืนยันโครงสร้างปลอดภัย บุคลากรและประชาชนมั่นใจได้',
-    recipientCount: 3,
-    recipients: ['karnjana.p@dpt.go.th', 'anchalee.civil@eit.or.th', 'somchai.audit@egat.co.th'],
-    aiGenerated: true,
-    sentAt: '2026-10-14T11:00:00.000Z'
-  }
-];
 
 export type AppCollectionName =
   | 'heroStories'
@@ -633,7 +488,15 @@ export async function loadCachedAppDataSnapshotAsync(): Promise<Partial<AppData>
   return getCachedAppDataSnapshot();
 }
 
-function getCachedAppDataMeta(): PublicCacheMeta | null {
+export const DEFAULT_WORKS_COUNTS: PublishedWorksCounts = {
+  total: 2169,
+  photo: 1745,
+  infographic: 234,
+  video: 190,
+  report: 0,
+};
+
+export function getCachedAppDataMeta(): PublicCacheMeta | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(PUBLIC_CACHE_META_KEY);
@@ -1979,64 +1842,13 @@ export function subscribeToAppData(
   };
 }
 
-// Subscribe to Admin-only PII collections (News Subscribers & Broadcast History)
-export function subscribeToAdminData(onUpdate: (data: Partial<AppData>) => void) {
-  const unsubscribers: (() => void)[] = [];
-
-  // News Subscribers (ระบบผู้ติดตามข่าว Hero)
-  const unsubSubscribers = onSnapshot(
-    collection(db, 'newsSubscribers'),
-    (snapshot) => {
-      if (!snapshot.empty) {
-        const subs: NewsSubscriber[] = [];
-        snapshot.forEach((docSnap) => {
-          subs.push({ ...(docSnap.data() as NewsSubscriber), id: docSnap.id });
-        });
-        subs.sort((a, b) => new Date(b.subscribedAt || 0).getTime() - new Date(a.subscribedAt || 0).getTime());
-        onUpdate({ newsSubscribers: subs });
-      } else {
-        onUpdate({ newsSubscribers: [] });
-      }
-    },
-    (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'newsSubscribers');
-    }
-  );
-  unsubscribers.push(unsubSubscribers);
-
-  // News Broadcast Logs (ประวัติการส่งข่าวสารแจ้งเตือน)
-  const unsubBroadcasts = onSnapshot(
-    collection(db, 'newsBroadcasts'),
-    (snapshot) => {
-      if (!snapshot.empty) {
-        const logs: NewsBroadcastLog[] = [];
-        snapshot.forEach((docSnap) => {
-          logs.push({ ...(docSnap.data() as NewsBroadcastLog), id: docSnap.id });
-        });
-        logs.sort((a, b) => new Date(b.sentAt || 0).getTime() - new Date(a.sentAt || 0).getTime());
-        onUpdate({ newsBroadcasts: logs });
-      } else {
-        onUpdate({ newsBroadcasts: [] });
-      }
-    },
-    (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'newsBroadcasts');
-    }
-  );
-  unsubscribers.push(unsubBroadcasts);
-
-  return () => {
-    unsubscribers.forEach((unsub) => unsub());
-  };
-}
-
 // Seed initial data into Firestore ONCE ONLY (never re-adds deleted items)
 export async function seedFirestoreIfEmpty(initialData: AppData) {
   if (seedingInFlight) return seedingInFlight;
 
   seedingInFlight = (async () => {
     try {
-      if (!isAuthorizedAdminEmail(auth.currentUser?.email)) {
+      if (!hasVerifiedSignedInUser()) {
         return;
       }
 
@@ -2111,7 +1923,7 @@ export interface SaveItemOptions {
 }
 
 async function bumpPublicDataRevision(extraFields?: Record<string, any>) {
-  if (!isAuthorizedAdminEmail(auth.currentUser?.email)) return;
+  if (!hasVerifiedSignedInUser()) return;
   await setDoc(
     doc(db, 'settings', 'mockup_version'),
     {
@@ -2126,21 +1938,17 @@ async function bumpPublicDataRevision(extraFields?: Record<string, any>) {
 export async function saveSingleItemToFirestore<T extends { id: string }>(
   collectionName: AppCollectionName,
   item: T,
-  options?: SaveItemOptions
+  _options?: SaveItemOptions
 ): Promise<void> {
-  const currentEmail = auth.currentUser?.email;
-  const isAdmin = isAuthorizedAdminEmail(currentEmail);
-  if (!isAdmin) {
-    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google Admin ก่อนบันทึกข้อมูล');
+  if (!hasVerifiedSignedInUser()) {
+    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google ผู้ดูแลระบบก่อนบันทึกข้อมูล');
   }
   if (!item.id) {
     throw new Error('ไม่พบรหัสเอกสารสำหรับบันทึก');
   }
   try {
     await setDoc(doc(db, collectionName, item.id), stripUndefined(item));
-    if (isAdmin) {
-      await bumpPublicDataRevision();
-    }
+    await bumpPublicDataRevision();
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `${collectionName}/${item.id}`);
     throw err;
@@ -2153,8 +1961,8 @@ export async function deleteItemFromFirestore(
   id: string
 ): Promise<void> {
   if (!id) return;
-  if (!isAuthorizedAdminEmail(auth.currentUser?.email)) {
-    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google Admin ก่อนลบข้อมูล');
+  if (!hasVerifiedSignedInUser()) {
+    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google ผู้ดูแลระบบก่อนลบข้อมูล');
   }
   try {
     await deleteDoc(doc(db, collectionName, id));
@@ -2182,8 +1990,8 @@ export async function deleteMultipleItemsFromFirestore(
 ): Promise<void> {
   const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
   if (uniqueIds.length === 0) return;
-  if (!isAuthorizedAdminEmail(auth.currentUser?.email)) {
-    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google Admin ก่อนลบข้อมูล');
+  if (!hasVerifiedSignedInUser()) {
+    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google ผู้ดูแลระบบก่อนลบข้อมูล');
   }
   try {
     await Promise.all(
@@ -2233,10 +2041,9 @@ export async function reloadMockupDataToFirestore(mockData: AppData) {
 // Save Music Settings to Firestore
 export async function saveMusicSettings(settings: MusicSettings) {
   try {
-    const streamUrl = parseGoogleDriveAudioUrl(settings.driveUrl);
     const dataToSave: MusicSettings = stripUndefined({
       ...settings,
-      streamUrl,
+      streamUrl: settings.streamUrl || '',
       updatedAt: new Date().toISOString(),
     });
     await setDoc(doc(db, 'settings', 'music'), dataToSave);
@@ -2282,8 +2089,8 @@ export async function saveMarqueeTickerSettings(settings: MarqueeTickerSettings)
 
 // Save Full App Data to Firestore
 export async function syncAllDataToFirestore(data: AppData) {
-  if (!isAuthorizedAdminEmail(auth.currentUser?.email)) {
-    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google Admin ก่อนบันทึกข้อมูล');
+  if (!hasVerifiedSignedInUser()) {
+    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google ผู้ดูแลระบบก่อนบันทึกข้อมูล');
   }
 
   let firstError: unknown = null;
@@ -2348,51 +2155,6 @@ export async function syncAllDataToFirestore(data: AppData) {
 
   if (firstError) {
     throw firstError;
-  }
-}
-
-// News Subscriber Persistence (บันทึกผู้ติดตามข่าว)
-export async function saveNewsSubscriber(subscriber: NewsSubscriber): Promise<void> {
-  try {
-    const id = subscriber.id || `sub_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-    const subToSave: NewsSubscriber = {
-      ...subscriber,
-      id,
-      active: subscriber.active !== false,
-      notifyCount: subscriber.notifyCount || 0,
-      subscribedAt: subscriber.subscribedAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    await setDoc(doc(db, 'newsSubscribers', id), subToSave, { merge: true });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'newsSubscribers');
-    throw err;
-  }
-}
-
-// Delete News Subscriber
-export async function deleteNewsSubscriber(id: string): Promise<void> {
-  try {
-    await deleteDoc(doc(db, 'newsSubscribers', id));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, `newsSubscribers/${id}`);
-    throw err;
-  }
-}
-
-// Save News Broadcast Log (บันทึกประวัติการส่งกระจายข่าวสาร)
-export async function saveNewsBroadcast(broadcast: NewsBroadcastLog): Promise<void> {
-  try {
-    const id = broadcast.id || `bcast_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-    const bcastToSave: NewsBroadcastLog = {
-      ...broadcast,
-      id,
-      sentAt: broadcast.sentAt || new Date().toISOString(),
-    };
-    await setDoc(doc(db, 'newsBroadcasts', id), bcastToSave, { merge: true });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'newsBroadcasts');
-    throw err;
   }
 }
 

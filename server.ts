@@ -4,7 +4,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import dotenv from 'dotenv';
-import { Readable } from 'stream';
 import type { GoogleGenAI } from '@google/genai';
 
 dotenv.config();
@@ -27,25 +26,51 @@ const PORT =
     ? 3000
     : Number(process.env.PORT) || 3000;
 
-// Security headers (Report-Only CSP & no X-Frame-Options: DENY so preview iframe & public viewing stay intact)
-const CSP_REPORT_ONLY = [
+const CSP_BASE_DIRECTIVES = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://*.firebaseapp.com https://static.cloudflareinsights.com",
+  "script-src 'self' https://apis.google.com https://www.gstatic.com https://*.firebaseapp.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob: https:",
   "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://cloudflareinsights.com wss://*.firebaseio.com",
   "frame-src 'self' https://*.firebaseapp.com https://www.youtube.com https://www.youtube-nocookie.com https://www.tiktok.com https://www.facebook.com https://drive.google.com",
+];
+
+const CSP_PUBLIC = [
+  ...CSP_BASE_DIRECTIVES,
+  "frame-ancestors 'self' https://audit.go.th https://*.audit.go.th",
+].join('; ');
+
+const CSP_ADMIN = [
+  ...CSP_BASE_DIRECTIVES,
+  "frame-ancestors 'none'",
 ].join('; ');
 
 app.use((req: Request, res: Response, next: NextFunction) => {
+  const isAdminRoute =
+    process.env.SERVE_TARGET === 'admin' ||
+    req.path === '/admin' ||
+    req.path.startsWith('/admin/') ||
+    req.path === '/admin.html';
+
+  res.removeHeader('Access-Control-Allow-Origin');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
-  res.setHeader('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY);
+
+  if (process.env.NODE_ENV === 'production') {
+    if (isAdminRoute) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('Content-Security-Policy', CSP_ADMIN);
+    } else {
+      res.setHeader('Content-Security-Policy', CSP_PUBLIC);
+    }
+  }
+
   if (req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
@@ -203,59 +228,9 @@ function createRateLimiter(windowMs: number, maxRequests: number) {
 const chatLimiter = createRateLimiter(60_000, 20);
 const ttsLimiter = createRateLimiter(60_000, 15);
 const aiAdminLimiter = createRateLimiter(60_000, 12);
-const audioProxyLimiter = createRateLimiter(60_000, 45);
 
-function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function sanitizeUrl(raw: string | undefined | null, fallback = '#'): string {
-  if (!raw || typeof raw !== 'string') return fallback;
-  const trimmed = raw.trim();
-  if (!trimmed) return fallback;
-  if (trimmed.startsWith('#') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
-    return trimmed;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:' || parsed.protocol === 'tel:') {
-      return parsed.toString();
-    }
-  } catch {
-    return fallback;
-  }
-  return fallback;
-}
-
-const ALLOWED_AUDIO_HOSTS = new Set([
-  'drive.google.com',
-  'drive.usercontent.google.com',
-  'docs.google.com',
-  'dropbox.com',
-  'www.dropbox.com',
-  'dl.dropboxusercontent.com',
-  'cdn.freesound.org',
-]);
-
-function isAllowedAudioUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:') return false;
-    return ALLOWED_AUDIO_HOSTS.has(parsed.hostname.toLowerCase());
-  } catch {
-    return false;
-  }
-}
-
-const MAX_AUDIO_PROXY_BYTES = 25 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const ALLOWED_UPLOAD_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
-const FALLBACK_AUDIO_URL = 'https://cdn.freesound.org/previews/612/612095_5674468-lq.mp3';
 
 function stripPrivateData(data: any) {
   if (!data || typeof data !== 'object') return {};
@@ -268,7 +243,7 @@ function stripPrivateData(data: any) {
   return publicFields;
 }
 
-// Lazy-load Gemini SDK & Nodemailer only when their API endpoints are invoked
+// Lazy-load Gemini SDK only when AI API endpoints are invoked
 // so cold boot binds port 3000 immediately.
 let aiInstance: GoogleGenAI | null = null;
 async function getGenAIClient(): Promise<GoogleGenAI | null> {
@@ -285,15 +260,6 @@ async function getGenAIClient(): Promise<GoogleGenAI | null> {
     });
   }
   return aiInstance;
-}
-
-let nodemailerModule: typeof import('nodemailer') | null = null;
-async function getNodemailer() {
-  if (!nodemailerModule) {
-    const mod = await import('nodemailer');
-    nodemailerModule = (mod as any).default || mod;
-  }
-  return nodemailerModule!;
 }
 
 // Initial seed data for PR - SAI Thailand
@@ -652,19 +618,6 @@ const defaultData = {
       'สวัสดีครับ/ค่ะ ยินดีต้อนรับสู่ PR - SAI Thailand! ผม/ดิฉันคือผู้ช่วย AI ประชาสัมพันธ์องค์กร พร้อมให้ข้อมูลภารกิจการตรวจเงินแผ่นดิน สื่อประชาสัมพันธ์ และรายงานข้อเท็จจริงสถานการณ์อาคาร สตง. ทรุดตัว สอบถามเรื่องใดได้เลยครับ/ค่ะ',
     updatedAt: new Date().toISOString(),
   },
-  smtpSettings: {
-    enabled: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS),
-    service: process.env.SMTP_HOST?.includes('gmail') || !process.env.SMTP_HOST ? 'gmail' : 'custom',
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: Number(process.env.SMTP_PORT) || 465,
-    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : true,
-    user: process.env.SMTP_USER || '',
-    pass: process.env.SMTP_PASS || '',
-    fromName: process.env.SMTP_FROM_NAME || 'สำนักประชาสัมพันธ์และสื่อสารองค์กร สตง. (PR SAI Thailand)',
-    fromEmail: process.env.SMTP_FROM || process.env.SMTP_USER || '',
-    updatedAt: new Date().toISOString()
-  },
-  newsSubscribers: [] as any[],
   marqueeTicker: {
     enabled: true,
     direction: 'right-to-left',
@@ -742,18 +695,8 @@ function syncDataFromFile() {
 }
 
 // API Routes
-app.get('/api/data', async (req, res) => {
+app.get('/api/data', (_req, res) => {
   syncDataFromFile();
-  const isAdmin = await isRequestAdmin(req);
-  if (isAdmin) {
-    const safeAdminData = {
-      ...currentData,
-      smtpSettings: currentData.smtpSettings
-        ? { ...currentData.smtpSettings, pass: currentData.smtpSettings.pass ? '******' : '' }
-        : undefined,
-    };
-    return res.json(safeAdminData);
-  }
   return res.json(stripPrivateData(currentData));
 });
 
@@ -771,739 +714,6 @@ app.post('/api/data', requireAdminAuth, (req, res) => {
     res.json({ success: true, data: stripPrivateData(currentData) });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
-  }
-});
-
-// Subscriber Endpoints (Admin only)
-app.get('/api/subscribers', requireAdminAuth, (req, res) => {
-  syncDataFromFile();
-  res.json({ subscribers: (currentData as any).newsSubscribers || [] });
-});
-
-app.post('/api/subscribers', requireAdminAuth, (req, res) => {
-  try {
-    const { email, storyId, storyTitle, category, tags } = req.body || {};
-    if (!email || typeof email !== 'string' || !storyId || typeof storyId !== 'string') {
-      return res.status(400).json({ error: 'Email and storyId are required' });
-    }
-
-    const subs = (currentData as any).newsSubscribers || [];
-    const newSub = {
-      id: `sub_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-      email: email.trim().toLowerCase(),
-      storyId,
-      storyTitle: storyTitle || 'ข่าวเด่น สตง.',
-      category: category || 'ทั่วไป',
-      subscribedAt: new Date().toISOString(),
-      active: true,
-      tags: Array.isArray(tags) ? tags : [],
-      notifyCount: 0,
-      updatedAt: new Date().toISOString()
-    };
-
-    // Prevent duplicate email for the same story
-    const existingIndex = subs.findIndex((s: any) => s.email === newSub.email && s.storyId === storyId);
-    if (existingIndex >= 0) {
-      subs[existingIndex] = { ...subs[existingIndex], ...newSub };
-    } else {
-      subs.unshift(newSub);
-    }
-
-    (currentData as any).newsSubscribers = subs;
-    fs.writeFileSync(DATA_FILE, JSON.stringify(currentData, null, 2));
-    res.json({ success: true, subscriber: newSub, total: subs.length });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.delete('/api/subscribers/:id', requireAdminAuth, (req, res) => {
-  try {
-    const { id } = req.params;
-    let subs = (currentData as any).newsSubscribers || [];
-    subs = subs.filter((s: any) => s.id !== id);
-    (currentData as any).newsSubscribers = subs;
-    fs.writeFileSync(DATA_FILE, JSON.stringify(currentData, null, 2));
-    res.json({ success: true, total: subs.length });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ==========================================
-// SMTP & REAL EMAIL SENDING ENGINE (NODEMAILER)
-// ==========================================
-function getSmtpConfig(override?: any) {
-  syncDataFromFile();
-  const current = override || (currentData as any).smtpSettings || {};
-  const user = (current.user || process.env.SMTP_USER || '').trim();
-  const pass = (current.pass || process.env.SMTP_PASS || '').trim();
-  const host = (current.host || process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-  const port = Number(current.port || process.env.SMTP_PORT) || (host.includes('gmail') ? 465 : 587);
-  const secure = current.secure !== undefined ? Boolean(current.secure) : (port === 465);
-  const service = current.service || (user.toLowerCase().endsWith('@gmail.com') ? 'gmail' : undefined);
-  const fromName = current.fromName || process.env.SMTP_FROM_NAME || 'สำนักประชาสัมพันธ์และสื่อสารองค์กร สตง. (PR SAI Thailand)';
-  const fromEmail = current.fromEmail || process.env.SMTP_FROM || user;
-  const isConfigured = Boolean(user && pass);
-
-  return {
-    isConfigured,
-    service,
-    host,
-    port,
-    secure,
-    user,
-    pass,
-    fromName,
-    fromEmail,
-  };
-}
-
-async function createEmailTransporter(config: ReturnType<typeof getSmtpConfig>) {
-  const nodemailer = await getNodemailer();
-  if (config.isConfigured) {
-    if (config.service === 'gmail' || config.user.toLowerCase().endsWith('@gmail.com')) {
-      const transporter = nodemailer.createTransport({
-        service: 'gmail',
-        auth: {
-          user: config.user,
-          pass: config.pass.replace(/\s+/g, '') // remove spaces from Gmail 16-character App Passwords
-        }
-      });
-      return {
-        transporter,
-        from: `"${config.fromName}" <${config.fromEmail || config.user}>`,
-        isReal: true,
-        service: 'gmail',
-        user: config.user
-      };
-    }
-
-    const transporter = nodemailer.createTransport({
-      host: config.host,
-      port: config.port,
-      secure: config.secure,
-      auth: {
-        user: config.user,
-        pass: config.pass
-      }
-    });
-    return {
-      transporter,
-      from: `"${config.fromName}" <${config.fromEmail || config.user}>`,
-      isReal: true,
-      service: config.service || 'custom',
-      user: config.user
-    };
-  }
-
-  // Fallback to Ethereal for development preview when no real SMTP is yet configured
-  try {
-    const testAccount = await nodemailer.createTestAccount();
-    const transporter = nodemailer.createTransport({
-      host: testAccount.smtp.host,
-      port: testAccount.smtp.port,
-      secure: testAccount.smtp.secure,
-      auth: {
-        user: testAccount.user,
-        pass: testAccount.pass
-      }
-    });
-    return {
-      transporter,
-      from: `"${config.fromName} [Demo Mode]" <${testAccount.user}>`,
-      isReal: false,
-      service: 'ethereal',
-      user: testAccount.user,
-      testAccount
-    };
-  } catch (e) {
-    console.warn('Could not initialize Ethereal fallback transporter:', e);
-    return null;
-  }
-}
-
-// Official SAI Thailand Responsive HTML Newsletter Generator
-function generateNewsletterHtml(params: {
-  storyTitle: string;
-  summary: string;
-  category?: string;
-  date?: string;
-  imageUrl?: string;
-  appUrl?: string;
-  recipientEmail?: string;
-}) {
-  const { storyTitle, summary, category, date, imageUrl, appUrl, recipientEmail } = params;
-  const safeBaseUrl = sanitizeUrl(
-    appUrl || process.env.APP_URL || 'https://ais-dev-fr56pkwwz7gvpuktggudet-684344237323.asia-southeast1.run.app',
-    'https://ais-dev-fr56pkwwz7gvpuktggudet-684344237323.asia-southeast1.run.app'
-  );
-  const rawImg =
-    imageUrl && imageUrl.startsWith('http')
-      ? imageUrl
-      : imageUrl
-      ? `${safeBaseUrl}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`
-      : 'https://i.postimg.cc/90TgPftw/Untitled-design-2026-10-13T095211-499.png';
-  const resolvedImg = sanitizeUrl(rawImg, '');
-  const safeTitle = escapeHtml(storyTitle);
-  const safeCategory = escapeHtml(category || 'ข่าวประชาสัมพันธ์');
-  const safeDate = escapeHtml(date || 'ประกาศล่าสุด');
-  const safeRecipient = escapeHtml(recipientEmail || 'ท่านผู้ติดตาม');
-  const safeBaseUrlHtml = escapeHtml(safeBaseUrl);
-  const safeImgHtml = escapeHtml(resolvedImg);
-
-  const formattedSummary = (summary || '')
-    .split('\n')
-    .filter(Boolean)
-    .map(p => `<p style="margin: 0 0 14px 0; line-height: 1.7; color: #334155; font-size: 15px;">${escapeHtml(p)}</p>`)
-    .join('');
-
-  return `
-<!DOCTYPE html>
-<html lang="th">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${safeTitle}</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; -webkit-font-smoothing: antialiased;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f1f5f9; padding: 24px 12px;">
-    <tr>
-      <td align="center">
-        <!-- Main Card Container -->
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 620px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.08); border: 1px solid #e2e8f0;">
-          
-          <!-- Top Gold Accent Line -->
-          <tr>
-            <td style="height: 6px; background: linear-gradient(90deg, #d97706, #fbbf24, #d97706); font-size: 0; line-height: 0;">&nbsp;</td>
-          </tr>
-
-          <!-- Official Header Banner -->
-          <tr>
-            <td style="background-color: #051438; padding: 24px 28px; text-align: center;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                <tr>
-                  <td align="center" style="padding-bottom: 12px;">
-                    <img src="https://i.postimg.cc/90TgPftw/Untitled-design-2026-10-13T095211-499.png" alt="ตราสัญลักษณ์ สตง." width="72" height="72" style="display: block; border: 0; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.3);" />
-                  </td>
-                </tr>
-                <tr>
-                  <td align="center">
-                    <span style="font-size: 11px; font-weight: 700; color: #fbbf24; text-transform: uppercase; letter-spacing: 2px;">
-                      STATE AUDIT OFFICE OF THE KINGDOM OF THAILAND
-                    </span>
-                    <h1 style="margin: 6px 0 0 0; color: #ffffff; font-size: 20px; font-weight: 700; line-height: 1.4;">
-                      สำนักงานการตรวจเงินแผ่นดิน
-                    </h1>
-                    <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 13px;">
-                      ศูนย์กลางประชาสัมพันธ์และสื่อสารองค์กร (PR - SAI Thailand)
-                    </p>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- News Content Body -->
-          <tr>
-            <td style="padding: 28px 28px 20px 28px;">
-              <!-- Meta Tags -->
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 16px;">
-                <tr>
-                  <td style="background-color: #fef3c7; border: 1px solid #fde68a; border-radius: 6px; padding: 4px 12px; font-size: 12px; font-weight: 700; color: #92400e;">
-                    ${safeCategory}
-                  </td>
-                  <td style="padding-left: 12px; font-size: 12px; color: #64748b;">
-                    📅 ${safeDate}
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Main Title -->
-              <h2 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 700; color: #0a1b44; line-height: 1.45;">
-                ${safeTitle}
-              </h2>
-
-              <!-- Hero Image (if exists) -->
-              ${safeImgHtml ? `
-              <div style="margin: 0 0 20px 0; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
-                <img src="${safeImgHtml}" alt="${safeTitle}" width="100%" style="display: block; width: 100%; max-height: 280px; object-fit: cover;" />
-              </div>
-              ` : ''}
-
-              <!-- Excerpt / Summary -->
-              <div style="background-color: #f8fafc; border-left: 4px solid #f59e0b; border-radius: 0 8px 8px 0; padding: 16px 18px; margin-bottom: 24px;">
-                ${formattedSummary || `<p style="margin:0; font-size: 14px; color: #334155;">ติดตามข้อเท็จจริงและความคืบหน้าของภารกิจตรวจเงินแผ่นดินฉบับสมบูรณ์ได้ทางเว็บไซต์</p>`}
-              </div>
-
-              <!-- CTA Button -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 24px 0;">
-                <tr>
-                  <td align="center">
-                    <a href="${safeBaseUrlHtml}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: linear-gradient(135deg, #051438 0%, #1e3a8a 100%); color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 700; padding: 14px 32px; border-radius: 30px; border: 1px solid #fbbf24; box-shadow: 0 6px 16px rgba(5,20,56,0.25);">
-                      🌐 เปิดอ่านข่าวฉบับเต็มและดาวน์โหลดเอกสาร &rarr;
-                    </a>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Direct link -->
-              <p style="text-align: center; margin: 12px 0 0 0; font-size: 12px; color: #64748b;">
-                หรือเปิดทางบราวเซอร์: <a href="${safeBaseUrlHtml}" rel="noopener noreferrer" style="color: #2563eb; text-decoration: underline;">${safeBaseUrlHtml}</a>
-              </p>
-            </td>
-          </tr>
-
-          <!-- Official Divider -->
-          <tr>
-            <td style="padding: 0 28px;">
-              <div style="border-top: 1px solid #e2e8f0;"></div>
-            </td>
-          </tr>
-
-          <!-- Footer & Disclaimer -->
-          <tr>
-            <td style="background-color: #fafaf9; padding: 24px 28px; text-align: center; font-size: 12px; color: #64748b; line-height: 1.6;">
-              <p style="margin: 0 0 8px 0; font-weight: 700; color: #334155;">
-                สำนักประชาสัมพันธ์และสื่อสารองค์กร สำนักงานการตรวจเงินแผ่นดิน (สตง.)
-              </p>
-              <p style="margin: 0 0 8px 0;">
-                ซอยอารีย์สัมพันธ์ ถนนพระรามที่ 6 แขวงพญาไท เขตพญาไท กรุงเทพฯ 10400<br/>
-                โทรศัพท์: 0 2271 8000 | สายด่วนตรวจเงินแผ่นดิน: 1730
-              </p>
-              <p style="margin: 12px 0 0 0; font-size: 11px; color: #94a3b8; border-top: 1px dashed #cbd5e1; padding-top: 12px;">
-                จดหมายข่าวนี้ส่งอัตโนมัติถึง <strong>${safeRecipient}</strong> ตามที่ได้ลงทะเบียนติดตามข่าวไว้กับ PR - SAI Thailand
-              </p>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-  `;
-}
-
-// GET SMTP Configuration Status (Admin only, never exposes passwords)
-app.get('/api/email/smtp-status', requireAdminAuth, (req, res) => {
-  try {
-    const config = getSmtpConfig();
-    res.json({
-      isConfigured: config.isConfigured,
-      service: config.service || 'custom',
-      host: config.host,
-      port: config.port,
-      secure: config.secure,
-      user: config.user ? `${config.user.slice(0, 3)}***@${config.user.split('@')[1] || ''}` : '',
-      rawUser: config.user,
-      fromName: config.fromName,
-      fromEmail: config.fromEmail,
-      hasPassword: Boolean(config.pass),
-      envConfigured: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS)
-    });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// POST Save SMTP Configuration (Admin settings)
-app.post('/api/email/save-smtp', requireAdminAuth, async (req, res) => {
-  try {
-    const { service, host, port, secure, user, pass, fromName, fromEmail } = req.body;
-    
-    // Validate required fields
-    const existingPass = (currentData as any).smtpSettings?.pass || '';
-    const finalPass = (!pass || pass === '******' || pass === '••••••••') ? existingPass : String(pass).replace(/\s+/g, '');
-
-    if (!user || !finalPass) {
-      return res.status(400).json({ error: 'กรุณาระบุบัญชีอีเมล (User) และ รหัสผ่าน (App Password)' });
-    }
-
-    const newSmtpSettings = {
-      enabled: true,
-      service: service || (user.toLowerCase().endsWith('@gmail.com') ? 'gmail' : 'custom'),
-      host: host || 'smtp.gmail.com',
-      port: Number(port) || 465,
-      secure: secure !== undefined ? Boolean(secure) : true,
-      user: String(user).trim(),
-      pass: finalPass,
-      fromName: fromName || 'สำนักประชาสัมพันธ์และสื่อสารองค์กร สตง. (PR SAI Thailand)',
-      fromEmail: fromEmail || String(user).trim(),
-      updatedAt: new Date().toISOString()
-    };
-
-    (currentData as any).smtpSettings = newSmtpSettings;
-    fs.writeFileSync(DATA_FILE, JSON.stringify(currentData, null, 2));
-
-    // Verify SMTP connection
-    const testConfig = getSmtpConfig(newSmtpSettings);
-    const transportResult = await createEmailTransporter(testConfig);
-
-    if (transportResult?.transporter) {
-      try {
-        await transportResult.transporter.verify();
-        return res.json({
-          success: true,
-          verified: true,
-          message: `เชื่อมต่อกับเซิร์ฟเวอร์ SMTP (${newSmtpSettings.service}) สำเร็จเรียบร้อย! พร้อมส่งอีเมลจริง`,
-          smtpSettings: {
-            ...newSmtpSettings,
-            pass: '******'
-          }
-        });
-      } catch (verifyErr: any) {
-        console.warn('SMTP verification failed:', verifyErr);
-        return res.json({
-          success: true,
-          verified: false,
-          warning: `บันทึกการตั้งค่าแล้ว แต่การเชื่อมต่อไปยัง SMTP ล้มเหลว: ${verifyErr.message} (หากใช้ Gmail โปรดตรวจสอบว่าใช้ "App Password 16 หลัก" และเปิด 2-Step Verification แล้วหรือไม่)`,
-          smtpSettings: {
-            ...newSmtpSettings,
-            pass: '******'
-          }
-        });
-      }
-    }
-
-    res.json({ success: true, verified: false, warning: 'ไม่สามารถสร้าง SMTP transporter ได้' });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// POST Test Send Single Email
-app.post('/api/email/test-smtp', requireAdminAuth, async (req, res) => {
-  try {
-    const { targetEmail, customConfig } = req.body;
-    if (!targetEmail) {
-      return res.status(400).json({ error: 'กรุณาระบุอีเมลปลายทางที่จะทดสอบส่ง' });
-    }
-
-    const config = getSmtpConfig(customConfig);
-    const transportResult = await createEmailTransporter(config);
-
-    if (!transportResult) {
-      return res.status(500).json({ error: 'ไม่สามารถเริ่มต้นระบบส่งอีเมลได้' });
-    }
-
-    const htmlContent = generateNewsletterHtml({
-      storyTitle: 'ทดสอบระบบส่งอีเมลข่าวสาร สตง. (Test Email)',
-      summary: 'นี่คืออีเมลทดสอบความพร้อมของระบบแจ้งเตือนข่าวประชาสัมพันธ์ สำนักงานการตรวจเงินแผ่นดิน (PR - SAI Thailand)\n\nหากท่านได้รับข้อความนี้ แสดงว่าระบบเชื่อมต่อกับบัญชี SMTP และพร้อมสำหรับการส่งข่าวสารไปยังผู้ติดตามจริงเรียบร้อยแล้ว',
-      category: 'ทดสอบระบบแจ้งเตือน',
-      date: new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-      recipientEmail: targetEmail
-    });
-
-    const info = await transportResult.transporter.sendMail({
-      from: transportResult.from,
-      to: targetEmail,
-      subject: '✅ [สตง. ทดสอบระบบ] ยืนยันการเชื่อมต่อระบบส่งอีเมลแจ้งเตือนข่าว PR - SAI Thailand',
-      html: htmlContent
-    });
-
-    const nodemailer = await getNodemailer();
-    const previewUrl = nodemailer.getTestMessageUrl(info) || null;
-
-    res.json({
-      success: true,
-      isReal: transportResult.isReal,
-      messageId: info.messageId,
-      accepted: info.accepted,
-      recipient: targetEmail,
-      previewUrl,
-      sender: transportResult.from,
-      note: transportResult.isReal 
-        ? `ส่งอีเมลจริงไปยัง ${targetEmail} สำเร็จเรียบร้อย! โปรดตรวจดูในกล่องข้อความ (Inbox) หรือ Junk/Spam`
-        : `ส่งในโหมดทดสอบ Ethereal สำเร็จ สามารถคลิกดูตัวอย่างอีเมลได้ที่ Preview URL`
-    });
-  } catch (err: any) {
-    console.error('Test SMTP Error:', err);
-    res.status(500).json({ 
-      error: err.message || 'เกิดข้อผิดพลาดในการส่งอีเมลทดสอบ',
-      hint: err.message?.includes('Invalid login') 
-        ? 'รหัสผ่านหรือบัญชีไม่ถูกต้อง หากใช้ Gmail ต้องสร้าง "App Password" 16 ตัวอักษรจาก Google Account' 
-        : undefined
-    });
-  }
-});
-
-// REAL BROADCAST NEWS & SEND EMAILS TO SUBSCRIBERS
-app.post('/api/broadcast', requireAdminAuth, async (req, res) => {
-  try {
-    const { storyId, storyTitle, subject, summary, recipientCount, recipients, aiGenerated, story } = req.body;
-    const broadcasts = (currentData as any).newsBroadcasts || [];
-
-    const config = getSmtpConfig();
-    const transportResult = await createEmailTransporter(config);
-
-    const deliveredEmails: string[] = [];
-    const failedEmails: { email: string; error: string }[] = [];
-    let previewUrl: string | null = null;
-    let deliveryStatus: 'success' | 'partial' | 'failed' | 'simulated' = 'simulated';
-
-    const targetRecipients: string[] = Array.isArray(recipients) ? recipients.filter(Boolean) : [];
-
-    if (targetRecipients.length > 0 && transportResult) {
-      console.log(`Starting email broadcast for story "${storyTitle}" to ${targetRecipients.length} recipients...`);
-      console.log(`Using transporter: ${transportResult.isReal ? 'REAL SMTP (' + transportResult.service + ')' : 'ETHEREAL DEMO'}`);
-
-      // Send to each recipient with personalized HTML
-      for (const email of targetRecipients) {
-        try {
-          const emailHtml = generateNewsletterHtml({
-            storyTitle: storyTitle || (story?.title) || 'ข่าวประชาสัมพันธ์ สตง.',
-            summary: summary || (story?.subtitle) || 'ติดตามข้อมูลข่าวสารภารกิจการตรวจเงินแผ่นดิน',
-            category: story?.category || 'ข่าวเด่น สตง.',
-            date: story?.date || new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }),
-            imageUrl: story?.imageUrl,
-            recipientEmail: email
-          });
-
-          const info = await transportResult.transporter.sendMail({
-            from: transportResult.from,
-            to: email,
-            subject: subject || `📢 ข่าวประชาสัมพันธ์ สตง.: ${storyTitle || 'อัปเดตข่าวใหม่'}`,
-            html: emailHtml
-          });
-
-          deliveredEmails.push(email);
-          if (!previewUrl) {
-            const nodemailer = await getNodemailer();
-            const testUrl = nodemailer.getTestMessageUrl(info);
-            if (testUrl) previewUrl = testUrl;
-          }
-        } catch (mailErr: any) {
-          console.error(`Failed to send email to ${email}:`, mailErr);
-          failedEmails.push({ email, error: mailErr.message || 'ส่งไม่สำเร็จ' });
-        }
-      }
-
-      if (transportResult.isReal) {
-        if (failedEmails.length === 0) {
-          deliveryStatus = 'success';
-        } else if (deliveredEmails.length > 0) {
-          deliveryStatus = 'partial';
-        } else {
-          deliveryStatus = 'failed';
-        }
-      } else {
-        deliveryStatus = 'simulated';
-      }
-    } else if (!transportResult) {
-      deliveryStatus = 'failed';
-    }
-
-    const newBroadcast = {
-      id: `bcast_${Date.now()}`,
-      storyId: storyId || 'general',
-      storyTitle: storyTitle || 'ข่าวประชาสัมพันธ์',
-      subject: subject || 'แจ้งเตือนข่าวใหม่จาก สตง.',
-      summary: summary || '',
-      recipientCount: targetRecipients.length,
-      recipients: targetRecipients,
-      aiGenerated: !!aiGenerated,
-      sentAt: new Date().toISOString(),
-      deliveryStatus,
-      deliveredEmails,
-      failedEmails,
-      previewUrl,
-      smtpUser: transportResult?.user || null,
-      isRealDelivery: transportResult?.isReal || false
-    };
-
-    broadcasts.unshift(newBroadcast);
-    (currentData as any).newsBroadcasts = broadcasts;
-
-    // Update subscriber notifyCount and lastNotifiedAt
-    if (deliveredEmails.length > 0) {
-      const subs = (currentData as any).newsSubscribers || [];
-      subs.forEach((s: any) => {
-        if (deliveredEmails.includes(s.email)) {
-          s.notifyCount = (s.notifyCount || 0) + 1;
-          s.lastNotifiedAt = new Date().toISOString();
-        }
-      });
-      (currentData as any).newsSubscribers = subs;
-    }
-
-    fs.writeFileSync(DATA_FILE, JSON.stringify(currentData, null, 2));
-
-    res.json({
-      success: true,
-      broadcast: newBroadcast,
-      smtpConfigured: config.isConfigured,
-      isRealDelivery: transportResult?.isReal || false,
-      deliveredCount: deliveredEmails.length,
-      failedCount: failedEmails.length,
-      previewUrl,
-      warning: !config.isConfigured
-        ? '⚠️ ระบบยังไม่ได้ตั้งค่าบัญชี SMTP จริง (เช่น Gmail App Password) ระบบจึงส่งผ่านระบบจำลอง Ethereal โดยไม่ได้ส่งเข้ากล่องจดหมายจริง หากต้องการให้อีเมลส่งเข้า Inbox จริง กรุณาเข้าไปที่แท็บ "ผู้ติดตาม / ส่งอีเมล" ในแผงควบคุม แล้วกด "⚙️ ตั้งค่าส่งอีเมล SMTP"'
-        : undefined
-    });
-  } catch (err: any) {
-    console.error('Broadcast error in server.ts:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// Audio Proxy & Streaming Endpoint (Hardened with strict host allowlist, timeout & size limit)
-app.get('/api/audio-proxy', audioProxyLimiter, async (req, res) => {
-  try {
-    const rawUrl = ((req.query.url as string) || '').trim();
-    const rawDriveId = ((req.query.id as string) || '').trim();
-
-    let targetUrl = rawUrl;
-    let fileId = /^[a-zA-Z0-9_-]{10,120}$/.test(rawDriveId) ? rawDriveId : '';
-
-    if (!fileId && targetUrl) {
-      if (!isAllowedAudioUrl(targetUrl)) {
-        return res.status(400).json({ error: 'Audio source host is not allowed' });
-      }
-      const match =
-        targetUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
-        targetUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
-        targetUrl.match(/\/folders\/([a-zA-Z0-9_-]+)/) ||
-        targetUrl.match(/drive\.google\.com\/.*\/([a-zA-Z0-9_-]{25,})/);
-      if (match && match[1]) {
-        fileId = match[1];
-      }
-    }
-
-    if (fileId) {
-      targetUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&authuser=0`;
-    } else if (targetUrl) {
-      const parsed = new URL(targetUrl);
-      if (parsed.hostname === 'dropbox.com' || parsed.hostname === 'www.dropbox.com') {
-        parsed.hostname = 'dl.dropboxusercontent.com';
-        if (parsed.searchParams.get('dl') === '0') {
-          parsed.searchParams.set('dl', '1');
-        }
-        targetUrl = parsed.toString();
-      }
-    }
-
-    if (!targetUrl) {
-      return res.redirect(FALLBACK_AUDIO_URL);
-    }
-
-    if (!isAllowedAudioUrl(targetUrl)) {
-      return res.status(400).json({ error: 'Audio source host is not allowed' });
-    }
-
-    const headers: Record<string, string> = {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      Accept: '*/*',
-    };
-    if (req.headers.range) {
-      headers['Range'] = req.headers.range;
-    }
-
-    let response = await fetch(targetUrl, {
-      headers,
-      redirect: 'follow',
-      signal: AbortSignal.timeout(15000),
-    });
-
-    // Check if Google Drive returned an interstitial virus scan warning page
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('text/html') && fileId) {
-      const htmlText = await response.text();
-      const confirmMatch = htmlText.match(/confirm=([0-9a-zA-Z_]+)/);
-      const confirmToken = confirmMatch ? confirmMatch[1] : 't';
-      const retryUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=${encodeURIComponent(confirmToken)}`;
-      response = await fetch(retryUrl, { headers, redirect: 'follow', signal: AbortSignal.timeout(15000) });
-    }
-
-    if (!response.ok && response.status !== 206) {
-      return res.redirect(FALLBACK_AUDIO_URL);
-    }
-
-    const upstreamLen = Number(response.headers.get('content-length') || '0');
-    if (upstreamLen > MAX_AUDIO_PROXY_BYTES) {
-      return res.status(413).json({ error: 'Audio file exceeds allowed size limit' });
-    }
-
-    res.status(response.status);
-    const passHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'cache-control'];
-    for (const h of passHeaders) {
-      const val = response.headers.get(h);
-      if (val) res.setHeader(h, val);
-    }
-    if (!res.getHeader('content-type') || (res.getHeader('content-type') as string).includes('text/html')) {
-      res.setHeader('Content-Type', 'audio/mpeg');
-    }
-
-    if (response.body) {
-      let transferred = 0;
-      const nodeStream = Readable.fromWeb(response.body as any);
-      nodeStream.on('data', (chunk: Buffer) => {
-        transferred += chunk.length;
-        if (transferred > MAX_AUDIO_PROXY_BYTES) {
-          nodeStream.destroy(new Error('Audio stream exceeded size limit'));
-        }
-      });
-      nodeStream.on('error', () => {
-        if (!res.headersSent) {
-          res.status(413).end();
-        } else {
-          res.end();
-        }
-      });
-      nodeStream.pipe(res);
-    } else {
-      res.end();
-    }
-  } catch (error: any) {
-    console.error('Audio proxy error:', error?.message || error);
-    if (!res.headersSent) {
-      res.redirect(FALLBACK_AUDIO_URL);
-    } else {
-      res.end();
-    }
-  }
-});
-
-// Audio URL Validation Endpoint
-app.get('/api/audio-check', audioProxyLimiter, async (req, res) => {
-  const url = ((req.query.url as string) || '').trim();
-  if (!url) return res.json({ ok: false, message: 'กรุณาระบุลิงก์เพลง' });
-
-  if (!isAllowedAudioUrl(url)) {
-    return res.status(400).json({
-      ok: false,
-      message: 'รองรับเฉพาะลิงก์เสียง HTTPS จาก Google Drive, Dropbox หรือ Freesound เท่านั้น',
-    });
-  }
-
-  try {
-    const parsed = new URL(url);
-    const isDrive = parsed.hostname === 'drive.google.com' || parsed.hostname === 'docs.google.com';
-    let fileId = '';
-    if (isDrive) {
-      const match =
-        url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
-        url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
-        url.match(/\/folders\/([a-zA-Z0-9_-]+)/) ||
-        url.match(/drive\.google\.com\/.*\/([a-zA-Z0-9_-]{25,})/);
-      fileId = match ? match[1] : '';
-    }
-
-    res.json({
-      ok: true,
-      isDrive,
-      fileId,
-      streamUrl: fileId ? `/api/audio-proxy?id=${encodeURIComponent(fileId)}` : `/api/audio-proxy?url=${encodeURIComponent(url)}`,
-      message: fileId
-        ? `พบ Google Drive File ID (${fileId}) พร้อมเชื่อมต่อสตรีมเสียงความคมชัดสูง`
-        : isDrive
-        ? 'เป็นลิงก์ Google Drive หน้าหลัก ระบบจะสตรีมเพลงบรรเลงประชาสัมพันธ์ สตง. ให้ทันที'
-        : 'เป็นลิงก์เสียงภายนอกที่ได้รับอนุญาต พร้อมสตรีมผ่าน Audio Proxy',
-    });
-  } catch (err: any) {
-    res.json({ ok: false, message: err.message });
   }
 });
 
@@ -1658,140 +868,6 @@ app.post('/api/tts', ttsLimiter, async (req, res) => {
   } catch (err: any) {
     console.error('Gemini TTS error:', err);
     res.status(500).json({ error: err.message || 'TTS generation failed' });
-  }
-});
-
-// AI Smart News Broadcast Recommendation Endpoint
-// วิเคราะห์ความเชื่อมโยงของผู้ติดตาม (ว่าติดตามจากข่าวไหน) และนำเสนออีเมลกลุ่มเป้าหมาย พร้อมร่างจดหมายข่าวอัจฉริยะ
-app.post('/api/ai/recommend-news-broadcast', requireAdminAuth, aiAdminLimiter, async (req, res) => {
-  const { story, subscribers } = req.body;
-  if (!story || !story.title) {
-    return res.status(400).json({ error: 'Story title is required' });
-  }
-
-  const subsList = Array.isArray(subscribers) ? subscribers : [];
-
-  // Fallback heuristic recommendation
-  const fallbackRecommendation = () => {
-    const storyCat = (story.category || '').toLowerCase();
-    const storyWords = (story.title || '').split(/\s+/).filter((w: string) => w.length > 2);
-
-    const scored = subsList.map((sub: any) => {
-      let score = 50; // base score
-      const subCat = (sub.category || '').toLowerCase();
-      const subStory = (sub.storyTitle || '').toLowerCase();
-
-      if (subCat && storyCat && (subCat.includes(storyCat) || storyCat.includes(subCat))) {
-        score += 35;
-      }
-      for (const w of storyWords) {
-        if (subStory.includes(w.toLowerCase())) {
-          score += 15;
-        }
-      }
-      return {
-        email: sub.email,
-        subscriberId: sub.id,
-        score: Math.min(score, 100),
-        reason: subCat.includes(storyCat) || storyCat.includes(subCat)
-          ? `เคยติดตามข่าวหมวด "${sub.category || 'ทั่วไป'}" ที่มีความเชื่อมโยงโดยตรง`
-          : `ติดตามข่าว "${(sub.storyTitle || '').slice(0, 40)}..." ซึ่งมีบริบทใกล้เคียง`
-      };
-    });
-
-    const recommended = scored
-      .filter((s: any) => s.score >= 50)
-      .sort((a: any, b: any) => b.score - a.score);
-
-    return {
-      recommendedEmails: recommended.map((r: any) => r.email),
-      recipientDetails: recommended,
-      rationale: `AI วิเคราะห์จากประวัติการกดติดตามข่าวสาร พบว่ามี ${recommended.length} รายการที่มีความสนใจในหมวดหมู่ "${story.category || 'ข่าวเด่น'}" และหัวข้อข่าวที่เกี่ยวข้องโดยตรง`,
-      emailDraft: {
-        subject: `📢 ข่าวประชาสัมพันธ์ สตง. ใหม่: ${story.title.slice(0, 60)}...`,
-        previewText: story.subtitle ? story.subtitle.slice(0, 90) : 'อัปเดตภารกิจและการดำเนินงานสำคัญของสำนักงานการตรวจเงินแผ่นดิน',
-        headline: story.title,
-        greeting: 'เรียน ท่านผู้ติดตามข่าวสารสำนักงานการตรวจเงินแผ่นดิน (สตง.)',
-        body: `สำนักประชาสัมพันธ์และสื่อสารองค์กร สตง. ขอแจ้งข่าวประชาสัมพันธ์ล่าสุดสำหรับท่านที่ติดตามข้อมูลข่าวสารขององค์กร:\n\n• ${story.title}\n• หมวดหมู่: ${story.category || 'ข่าวเด่น สตง.'}\n• สาระสำคัญ: ${story.subtitle || 'ติดตามข้อมูล ข้อเท็จจริง และความคืบหน้าของภารกิจตรวจเงินแผ่นดิน'}\n• ประจำวันที่: ${story.date || 'ปัจจุบัน'}\n\nท่านสามารถเข้าดูภาพข่าว คลิปวิดีโอ และรายละเอียดฉบับเต็มได้ทางหน้าเว็บไซต์ PR - SAI Thailand`,
-        callToAction: 'คลิกอ่านรายละเอียดข่าวฉบับเต็ม',
-        linkUrl: story.linkUrl || '#home',
-        signOff: 'สำนักประชาสัมพันธ์และสื่อสารองค์กร สำนักงานการตรวจเงินแผ่นดิน (PR - SAI Thailand)\nสายด่วน สตง. 1730'
-      }
-    };
-  };
-
-  try {
-    const ai = await getGenAIClient();
-    if (!ai) {
-      return res.json(fallbackRecommendation());
-    }
-
-    const subscriberContext = subsList.map((s: any, idx: number) => 
-      `${idx + 1}. อีเมล: ${s.email} | ติดตามจากข่าว: "${s.storyTitle}" (หมวด: ${s.category || 'ไม่ระบุ'})`
-    ).join('\n');
-
-    const prompt = `
-คุณคือ AI ผู้ช่วยวางแผนการสื่อสารประชาสัมพันธ์ขององค์กร "สำนักงานการตรวจเงินแผ่นดิน (สตง.)"
-เรากำลังจะเผยแพร่ (Publish) ข่าว Hero ใหม่ดังนี้:
-[ข้อมูลข่าวใหม่ที่จะเผยแพร่]
-- ชื่อข่าว: ${story.title}
-- รายละเอียดย่อ: ${story.subtitle || 'ไม่มี'}
-- หมวดหมู่: ${story.category || 'ข่าวเด่น'}
-- สัญลักษณ์/Badge: ${story.badge || 'ข่าวใหม่'}
-- วันที่: ${story.date || 'ปัจจุบัน'}
-
-[รายชื่อผู้ติดตามที่เคยให้ Email ไว้ และข่าวที่พวกเขาเคยกดติดตาม]
-${subscriberContext || 'ไม่มีผู้ติดตามเดิม'}
-
-กรุณาทำ 3 ภารกิจ:
-1. วิเคราะห์ความเชื่อมโยงว่าอีเมลใดควรได้รับการส่งอัปเดตข่าวนี้มากที่สุด พร้อมให้เหตุผลสั้นๆ สำหรับแต่ละอีเมล
-2. สรุปเหตุผลภาพรวม (Rationale) สั้นๆ 2-3 บรรทัด
-3. ร่างเนื้อหาอีเมลประชาสัมพันธ์อย่างเป็นทางการ สุภาพ น่าเชื่อถือ ไพเราะ เหมาะกับภาพลักษณ์ สตง.
-
-ตอบกลับเป็น JSON เท่านั้นตามรูปแบบนี้ (ห้ามใส่ Markdown code fence อื่นนอกเหนือจาก valid JSON):
-{
-  "recommendedEmails": ["email1@...", "email2@..."],
-  "recipientDetails": [
-    { "email": "email1@...", "reason": "เหตุผลสั้นๆ ที่เชื่อมโยงกับข่าวที่เคยติดตาม" }
-  ],
-  "rationale": "คำอธิบายภาพรวมของ AI",
-  "emailDraft": {
-    "subject": "หัวข้ออีเมลที่ดึงดูดและเป็นทางการ",
-    "previewText": "ข้อความพรีวิวย่อ 1 บรรทัด",
-    "headline": "พาดหัวข่าวในอีเมล",
-    "greeting": "คำขึ้นต้นสุภาพ",
-    "body": "เนื้อหาหลักของอีเมลเป็น Bullet points กระชับ เข้าใจง่าย",
-    "callToAction": "ข้อความบนปุ่มลิงก์",
-    "linkUrl": "${story.linkUrl || '#home'}",
-    "signOff": "คำลงท้ายที่เป็นทางการของสำนักประชาสัมพันธ์และสื่อสารองค์กร สตง."
-  }
-}
-`;
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.3,
-      },
-    });
-
-    const text = response.text?.trim() || '';
-    if (!text) {
-      return res.json(fallbackRecommendation());
-    }
-
-    try {
-      const parsed = JSON.parse(text);
-      return res.json(parsed);
-    } catch (parseErr) {
-      console.warn('JSON parse error from Gemini news recommendation, using fallback:', parseErr);
-      return res.json(fallbackRecommendation());
-    }
-  } catch (error: any) {
-    console.error('AI News Broadcast Recommendation error:', error);
-    return res.json(fallbackRecommendation());
   }
 });
 
@@ -1981,18 +1057,29 @@ async function startServer() {
       },
     };
 
+    const sendNotFound = (dirPath: string, res: Response) => {
+      const notFoundPath = path.join(dirPath, '404.html');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      if (fs.existsSync(notFoundPath)) {
+        return res.status(404).sendFile(notFoundPath);
+      }
+      return res.status(404).type('text/plain; charset=utf-8').send('404 Not Found');
+    };
+
     if (serveTarget === 'admin' && adminExists) {
       app.use(express.static(distAdminPath, staticOpts));
-      app.get('*', (_req, res) => {
+      app.get(['/', '/index.html'], (_req, res) => {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.sendFile(path.join(distAdminPath, 'index.html'));
       });
+      app.use((_req, res) => sendNotFound(distAdminPath, res));
     } else if (serveTarget === 'public' && publicExists) {
       app.use(express.static(distPublicPath, staticOpts));
-      app.get('*', (_req, res) => {
+      app.get(['/', '/index.html'], (_req, res) => {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.sendFile(path.join(distPublicPath, 'index.html'));
       });
+      app.use((_req, res) => sendNotFound(distPublicPath, res));
     } else {
       const rootDist = publicExists ? distPublicPath : legacyDistPath;
       if (adminExists) {
@@ -2002,12 +1089,14 @@ async function startServer() {
           res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
           res.sendFile(path.join(distAdminPath, 'index.html'));
         });
+        app.use('/admin', (_req, res) => sendNotFound(distAdminPath, res));
       }
       app.use(express.static(rootDist, staticOpts));
-      app.get('*', (_req, res) => {
+      app.get(['/', '/index.html'], (_req, res) => {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.sendFile(path.join(rootDist, 'index.html'));
       });
+      app.use((_req, res) => sendNotFound(rootDist, res));
     }
   } else {
     // Serve Admin-only PWA assets under /admin/* in dev mode (zero interference with public /)
@@ -2021,6 +1110,21 @@ async function startServer() {
       '/admin/sw.js': {
         file: 'dev-sw.js',
         contentType: 'application/javascript; charset=utf-8',
+        noCache: true,
+      },
+      '/admin/theme-init.js': {
+        file: 'theme-init.js',
+        contentType: 'application/javascript; charset=utf-8',
+        noCache: true,
+      },
+      '/admin/robots.txt': {
+        file: 'robots.txt',
+        contentType: 'text/plain; charset=utf-8',
+        noCache: true,
+      },
+      '/admin/404.html': {
+        file: '404.html',
+        contentType: 'text/html; charset=utf-8',
         noCache: true,
       },
       '/admin/pwa-192x192.png': { file: 'pwa-192x192.png', contentType: 'image/png' },
