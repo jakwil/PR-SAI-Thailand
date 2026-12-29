@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Menu,
   X,
   Search,
   ExternalLink,
   ChevronRight,
+  ChevronDown,
   Megaphone,
   Newspaper,
   Camera,
@@ -24,6 +25,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [servicesDropdownOpen, setServicesDropdownOpen] = useState(false);
+  const servicesDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -33,11 +36,29 @@ export const Navbar: React.FC<NavbarProps> = ({
       } else if (e.key === 'Escape') {
         setSearchModalOpen(false);
         setMobileMenuOpen(false);
+        setServicesDropdownOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        servicesDropdownRef.current &&
+        !servicesDropdownRef.current.contains(e.target as Node)
+      ) {
+        setServicesDropdownOpen(false);
+      }
+    };
+    if (servicesDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [servicesDropdownOpen]);
 
   useEffect(() => {
     if (!mobileMenuOpen && !searchModalOpen) return;
@@ -104,11 +125,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               โครงสร้างและภารกิจ
             </button>
             <a
-              href="#viral-clips"
+              href="#published-works"
               onClick={() => playDigitalSound('select')}
               className="px-3 py-1.5 rounded-[6px] hover:text-white hover:bg-white/12 transition-colors whitespace-nowrap"
             >
-              ข่าว &amp; คลิปไวรัล สตง.
+              คลังสื่อดิจิทัล
             </a>
             <a
               href="#incident-timeline"
@@ -117,13 +138,122 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               สถานการณ์อาคาร สตง.
             </a>
-            <a
-              href="#published-works"
-              onClick={() => playDigitalSound('select')}
-              className="px-3 py-1.5 rounded-[6px] hover:text-white hover:bg-white/12 transition-colors whitespace-nowrap"
-            >
-              คลังสื่อดิจิทัล
-            </a>
+
+            {/* Desktop Dropdown: ระบบงานและบริการ */}
+            <div className="relative" ref={servicesDropdownRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  playDigitalSound('select');
+                  setServicesDropdownOpen((prev) => !prev);
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] transition-colors whitespace-nowrap cursor-pointer ${
+                  servicesDropdownOpen
+                    ? 'text-white bg-white/20'
+                    : 'hover:text-white hover:bg-white/12'
+                }`}
+                aria-expanded={servicesDropdownOpen}
+                aria-haspopup="true"
+              >
+                <span>ระบบงานและบริการ</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    servicesDropdownOpen ? 'rotate-180 text-[#F3DFA6]' : 'text-white/80'
+                  }`}
+                />
+              </button>
+
+              {servicesDropdownOpen && (
+                <div
+                  className="absolute right-0 top-full mt-2 w-[380px] p-4 bg-white dark:bg-[#0B172E] rounded-2xl shadow-[0_18px_45px_rgba(15,42,94,0.32)] border border-[#CBD5E1] dark:border-[var(--border-default)] animate-fadeIn z-50 text-[var(--ink-heading)] select-none"
+                  role="menu"
+                >
+                  <div className="text-[13px] font-semibold text-[#475569] dark:text-[#94A3B8] mb-3 px-1">
+                    ระบบงานและบริการสำคัญ
+                  </div>
+
+                  <div className="flex flex-col gap-2.5">
+                    <a
+                      href="https://pr-request-system.vercel.app"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        playDigitalSound('select');
+                        setServicesDropdownOpen(false);
+                      }}
+                      className="group w-full px-4 py-3 rounded-[14px] bg-gradient-to-r from-[#0F2A5E] via-[#173B82] to-[#1D4696] text-white border border-[#D4B46A] shadow-[0_4px_16px_rgba(15,42,94,0.25)] hover:shadow-[0_8px_24px_rgba(15,42,94,0.35)] hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-3 transition-all duration-200"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-10 h-10 rounded-[10px] bg-[#D4B46A]/20 border border-[#D4B46A]/70 flex items-center justify-center shrink-0">
+                          <Megaphone className="w-5 h-5 text-[#F3DFA6]" strokeWidth={1.8} />
+                        </span>
+                        <div className="flex flex-col leading-snug min-w-0">
+                          <span className="text-[15px] font-semibold text-white truncate">
+                            ขอรับการสนับสนุนงาน PR
+                          </span>
+                          <span className="text-[12px] text-white/80 truncate">
+                            แจ้งขอความอนุเคราะห์ด้านประชาสัมพันธ์
+                          </span>
+                        </div>
+                      </div>
+                      <ExternalLink className="w-4 h-4 stroke-[2] text-[#F3DFA6] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+                    </a>
+
+                    <a
+                      href="https://saonewsmonitor.pages.dev/all/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        playDigitalSound('select');
+                        setServicesDropdownOpen(false);
+                      }}
+                      className="group w-full px-4 py-3 rounded-[14px] bg-gradient-to-r from-[#8C6D23] via-[#B8923A] to-[#9A7A2E] text-white border border-[#F3DFA6]/90 shadow-[0_4px_16px_rgba(140,109,35,0.25)] hover:shadow-[0_8px_24px_rgba(140,109,35,0.35)] hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-3 transition-all duration-200"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-10 h-10 rounded-[10px] bg-white/20 border border-white/45 flex items-center justify-center shrink-0">
+                          <Newspaper className="w-5 h-5 text-white" strokeWidth={1.8} />
+                        </span>
+                        <div className="flex flex-col leading-snug min-w-0">
+                          <span className="text-[15px] font-semibold text-white truncate">
+                            SAO News Monitor (ข่าวจากสื่อ)
+                          </span>
+                          <span className="text-[12px] text-white/90 truncate">
+                            ติดตามและวิเคราะห์ข่าว สตง. จากสื่อมวลชน
+                          </span>
+                        </div>
+                      </div>
+                      <ExternalLink className="w-4 h-4 stroke-[2] text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+                    </a>
+
+                    <a
+                      href="https://kengpix-studio-for-sao.pages.dev"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        playDigitalSound('select');
+                        setServicesDropdownOpen(false);
+                      }}
+                      className="group w-full px-4 py-3 rounded-[14px] bg-gradient-to-r from-[#0C4E42] via-[#106A59] to-[#0A4137] text-white border border-[#5EEAD4]/70 shadow-[0_4px_16px_rgba(12,78,66,0.25)] hover:shadow-[0_8px_24px_rgba(12,78,66,0.35)] hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-3 transition-all duration-200"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-10 h-10 rounded-[10px] bg-white/20 border border-white/45 flex items-center justify-center shrink-0">
+                          <Camera className="w-5 h-5 text-white" strokeWidth={1.8} />
+                        </span>
+                        <div className="flex flex-col leading-snug min-w-0">
+                          <span className="text-[15px] font-semibold text-white truncate">
+                            จัดทำภาพถ่ายบุคลากร
+                          </span>
+                          <span className="text-[12px] text-white/90 truncate">
+                            KengPix Studio ระบบถ่ายภาพบุคลากร สตง.
+                          </span>
+                        </div>
+                      </div>
+                      <ExternalLink className="w-4 h-4 stroke-[2] text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
           </nav>
 
           {/* Right: Quiet Icon / Text Controls */}
@@ -261,18 +391,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span>โครงสร้างและภารกิจ</span>
                 <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#94A3B8] group-hover:text-[#1D4696] group-hover:translate-x-0.5 transition-all shrink-0" />
               </button>
-
-              <a
-                href="#viral-clips"
-                onClick={() => {
-                  playDigitalSound('select');
-                  setMobileMenuOpen(false);
-                }}
-                className="group w-full px-3 py-2 sm:px-4 sm:py-3 rounded-[7px] sm:rounded-[10px] bg-white dark:bg-[var(--surface-alt)] border border-[#E2E8F0] dark:border-[var(--border-default)] shadow-[0_1px_4px_rgba(15,42,94,0.05)] sm:shadow-[0_2px_8px_rgba(15,42,94,0.06)] hover:shadow-[0_6px_16px_rgba(15,42,94,0.12)] hover:border-[#3E6AE1]/45 hover:-translate-y-[1px] active:translate-y-0 flex items-center justify-between gap-2 text-[12px] sm:text-[16px] font-medium text-[#0F2A5E] dark:text-[var(--ink-heading)] hover:text-[#1D4696] transition-all duration-200"
-              >
-                <span>ข่าว &amp; คลิปไวรัล สตง.</span>
-                <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#94A3B8] group-hover:text-[#1D4696] group-hover:translate-x-0.5 transition-all shrink-0" />
-              </a>
 
               <a
                 href="#incident-timeline"

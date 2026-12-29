@@ -5,7 +5,6 @@ import {
   Radio,
   Building,
   BookOpen,
-  Film,
   BookMarked,
   ExternalLink,
   Network,
@@ -22,7 +21,6 @@ export type SearchDomainKey =
   | 'stories'
   | 'timeline'
   | 'works'
-  | 'clips'
   | 'eaudit'
   | 'bureau'
   | 'announcements'
@@ -55,7 +53,6 @@ const DOMAIN_META: Record<SearchDomainKey, { label: string; shortLabel: string }
   eaudit: { label: 'ประเด็นเด่นที่น่าสนใจ · ข้อมูล e-Audit (ปีงบ 2570)', shortLabel: 'e-Audit 2570' },
   works: { label: 'คลังสื่อดิจิทัล & ข่าวสาร (Media Library)', shortLabel: 'คลังสื่อดิจิทัล' },
   stories: { label: 'ภาพข่าวไฮไลต์หน้าแรก', shortLabel: 'ข่าวไฮไลต์' },
-  clips: { label: 'ข่าว & คลิปไวรัล สตง.', shortLabel: 'คลิปไวรัล' },
   bureau: { label: 'โครงสร้าง ภารกิจ และผลงาน 4 กลุ่มงาน', shortLabel: 'โครงสร้างกลุ่มงาน' },
   announcements: { label: 'แถบประกาศข่าวด่วน', shortLabel: 'ประกาศด่วน' },
   kb: { label: 'คลังความรู้ สตง. (Knowledge Base)', shortLabel: 'คลังความรู้' },
@@ -66,7 +63,6 @@ const DOMAIN_ORDER: SearchDomainKey[] = [
   'eaudit',
   'stories',
   'works',
-  'clips',
   'bureau',
   'announcements',
   'kb',
@@ -83,8 +79,6 @@ function renderDomainIcon(domain: SearchDomainKey) {
       return <BookOpen className={cls} />;
     case 'stories':
       return <Radio className={cls} />;
-    case 'clips':
-      return <Film className={cls} />;
     case 'bureau':
       return <Network className={cls} />;
     case 'announcements':
@@ -175,23 +169,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
           externalUrl: validUrl,
         },
         [w.badge, w.creator, w.mediaType, w.publishDate]
-      );
-    }
-
-    for (const c of data.viralClips || []) {
-      const validUrl = c.linkUrl && c.linkUrl !== '#' && !c.linkUrl.startsWith('#') ? c.linkUrl : undefined;
-      pushEntry(
-        {
-          id: `clip-${c.id}`,
-          domain: 'clips',
-          title: c.title,
-          subtitle: c.highlight,
-          metaLeft: c.creator,
-          metaRight: c.duration,
-          targetHash: '#viral-clips',
-          externalUrl: validUrl,
-        },
-        [c.views, c.mediaType]
       );
     }
 
@@ -350,7 +327,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
       eaudit: 0,
       stories: 0,
       works: 0,
-      clips: 0,
       bureau: 0,
       announcements: 0,
       kb: 0,
@@ -371,7 +347,6 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
       eaudit: [],
       stories: [],
       works: [],
-      clips: [],
       bureau: [],
       announcements: [],
       kb: [],
@@ -644,7 +619,7 @@ export const QuickSearchBar: React.FC<QuickSearchBarProps> = ({
               พิมพ์คำค้นหาเพื่อค้นหาข้อมูลทุกส่วนในเว็บไซต์ทันที ({searchIndex.length} รายการ)
             </p>
             <p className="text-[14px] text-[var(--text-secondary)]">
-              ครอบคลุม ข่าวสาร · คลังสื่อดิจิทัล · Timeline อาคาร สตง. · ข้อมูล e-Audit 2570 · โครงสร้าง 4 กลุ่มงาน · คลิปไวรัล
+              ครอบคลุม ข่าวสาร · คลังสื่อดิจิทัล · Timeline อาคาร สตง. · ข้อมูล e-Audit 2570 · โครงสร้าง 4 กลุ่มงาน
             </p>
           </div>
         )}

@@ -297,7 +297,7 @@ const defaultData = {
       subtitle: 'รายการพิเศษ PR - SAI Thailand Global Broadcast อัปเดตภารกิจป้องปรามการทุจริตและการใช้จ่ายงบประมาณแผ่นดิน',
       category: 'รายการโทรทัศน์ / วิดีโอ',
       imageUrl: '/src/assets/images/sai_video_broadcast_1791791820641.jpg',
-      linkUrl: '#viral-clips',
+      linkUrl: '#published-works',
       date: '10 ตุลาคม 2569',
       badge: '🎬 ข่าววิดีโอ',
       mediaType: 'video',
